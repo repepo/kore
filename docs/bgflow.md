@@ -154,6 +154,21 @@ composition. Poloidal, entropy and composition terms take even degrees, toroidal
 flow does not cross the walls and turns rigidly there, so the walls may be conducting. In a full sphere the
 expressions must be smooth at the centre ([Regularity at the centre](numerical-method.md#regularity-at-the-centre)).
 
+## A solar meridional circulation
+
+`examples/smooth_sun/meridional_cell.py` writes a smooth one-cell circulation for the smooth Sun: poleward near the
+surface with its maximum near 30°, a return flow near 0.77 R⊙, nothing below about 0.70 R⊙, and no net mass flux.
+Run it on a folder holding the run's `bin/`, since it uses the run's `N`, `ricb` and density, then add
+
+```python
+par.bgflow = 1
+par.bgflow_file = 'bgflow_mc_smooth.npz'
+par.bgflow_Ro = 6.72e-3          # 15 m/s at the surface
+```
+
+The cell is analytic, so its Chebyshev coefficients decay to round-off; a cell with kinks leaves budgets that do not
+close. Modes near critical layers may also need refined inner solves ([Solver](solver.md#bad-solutions)).
+
 ## Resolution
 
 A background flow can make the waves much harder to resolve than in a fluid at rest:

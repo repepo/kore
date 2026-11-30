@@ -65,7 +65,7 @@ Columns, counted from 1:
 | 29–38 | for `m = 0`, `symm = 1` and `m = 1`, `symm = -1`: real and imaginary parts of the angular momentum of the fluid, of the viscous torques on the mantle and the inner core, and of the magnetic torques ([Rotating solids equations](rotating-solids-equations.md#torques)) |
 | 39 | resid𝐋, the relative residual of the angular momentum balance ([Rotating solids](rotating-solids.md#the-angular-momentum-check-residl)) |
 | 40–41 | Dtopo and δσtopo: the power dissipated by a drag at the outer wall and its share of the damping rate ([Drag at the outer wall](drag.md#output)) |
-| 42–43 | the power of the body force of forcings 1 and 8, and its imaginary part |
+| 42–43 | the power of the body force of forcings 1, 8 and 11, and its imaginary part |
 | 44–45 | with `compositional = 1`, the power of the compositional buoyancy, and its imaginary part |
 | 46–48 | with a background flow, the power the perturbation draws from it, its imaginary part, and its enstrophy term ([Background flow](bgflow.md#output)) |
 | 49 | with `magnetic = 1`, the enstrophy term of the Lorentz force, in residens ([Magnetic field equations](magnetic-equations.md#energy-budgets)) |

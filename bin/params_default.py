@@ -645,8 +645,17 @@ class default_params():
                                    # edge N ~ 900 (assemble.py warns of a Chebyshev tail when it is under-resolved)
         self.rsf_frequencies = None  # frequency scan: forcing frequencies (kore units, negative prograde); solve.py factors
                                      # A - i(w - forcing_frequency) B for each (B.npz, written by assemble.py for forcing 11)
-                                     # and appends to rsf_spectrum.dat and rsf_ke.dat instead of writing the fields
+                                     # and appends to rsf_spectrum.dat, rsf_ke.dat and rsf_resid.dat instead of writing
+                                     # the fields (unless rsf_fields = 1)
         self.rsf_split    = None   # a radius: rsf_spectrum.dat also gives the kinetic energy below it (e.g. 0.71/r_out)
+        self.rsf_fields   = 0      # NEW (2026-11-29): 1: a scan also writes the fields of every frequency, for spin_doctor's
+                                   # energy budget, in rsf_fields/w<w>/ (with forced_frequency.dat and a link to bin)
+        self.rsf_refine   = 5      # NEW (2026-11-29): at most this many steps of iterative refinement of each solve of a scan
+                                   # with its factorisation (one more back-substitution each), unless its largest residual
+                                   # (rsf_resid.dat) is 1e-14 or less: a correction is applied if it is the smallest so far
+                                   # (the first one always), one that is not on trial; if the next is not below 3/4 of the
+                                   # smallest either, refinement goes back to the solution of the smallest and stops; it
+                                   # also stops once one is 1e-12 or less of the unrefined solution; 0: none
 
 
         # ----------------------------------------------------------------------------------------------------------------------

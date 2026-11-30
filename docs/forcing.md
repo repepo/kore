@@ -132,7 +132,20 @@ w = 6.666667400e-01   mean KE 4.442305e-07 +- 1.1e-07   (0.7 s)
 ```
 
 and appends the same numbers to `rsf_spectrum.dat`, and the kinetic energy of each sample to `rsf_ke.dat`. A scan
-writes no fields.
+writes no fields, unless `rsf_fields = 1` (below).
+
+#### Accuracy and fields of a scan
+
+Each solve of a scan is refined with its own LU factors, which corrects the solver round-off near a weakly damped mode,
+where the matrix is ill-conditioned. `rsf_resid.dat` gives, per frequency and sample, the refinement steps, the change
+of the kinetic energy they made, and the residual of each equation. A scan can also write the fields of every
+frequency, so that `spin_doctor.py`, run in such a folder, gives the energy budget of each sample, with the power of
+its random force:
+
+```python
+par.rsf_refine = 5        # at most 5 refinement steps per solve (the default); 0: none
+par.rsf_fields = 1        # also write the fields to rsf_fields/w<w>/ (one forced run's disk space per frequency)
+```
 
 ### 5. Read the spectrum
 

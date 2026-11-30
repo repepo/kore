@@ -276,12 +276,15 @@ class Builder:
     when ricb = 0), the background, taper and amplitudes there, the noise kernels and the basis changes.
     '''
 
-    def __init__(self):
+    def __init__(self, radii=None):
+        '''NEW (2026-11-29): radii, the radii where the force is wanted (force_components), instead of the nodes'''
         if par.ViscosD == 0:
             sys.exit('forcing = 11 needs ViscosD > 0 (the noise is the partner of the viscous force)')
         self.N = par.N
         x = np.cos(np.pi*(np.arange(self.N) + 0.5)/self.N)   # the nodes of utils.chebco_f
-        if par.ricb > 0:
+        if radii is not None:
+            self.r = np.asarray(radii, dtype=float)
+        elif par.ricb > 0:
             self.r = par.ricb + (ut.rcmb - par.ricb)*(x + 1)/2
         else:
             if self.N % 2:
@@ -351,6 +354,31 @@ class Builder:
         c6, _, _ = z(W6, 6)
         return c3p + (3/r + h1)*c3 - (L - 2)*c6/(2*r)
 
+    def force_pol(self, l, W1, W2, W5):
+        '''NEW (2026-11-29): fP, fP', fB, fB' at the radii from the noise weights of c1, c2, c5 (None for zero)'''
+        r = self.r[:, None]
+        h1, h2 = self.bg['h1'][:, None], self.bg['h2'][:, None]
+        L = l*(l + 1.)
+        z = lambda W, k: [0., 0., 0.] if W is None else self.coeff(W, l, k)
+        c1, c1p, c1pp = z(W1, 1)
+        c2, c2p, _ = z(W2, 2)
+        c5, _, _ = z(W5, 5)
+        fP, fB, dfB = self.forces_u(l, W1, W2, W5)
+        dfP = c1pp + (3/r + h1)*c1p + (h2 - 3/r**2)*c1 - L*c2p/r + L*c2/r**2
+        return fP, dfP, fB, dfB
+
+    def force_tor(self, l, W3, W6):
+        '''NEW (2026-11-29): fC, fC' at the radii from the noise weights of c3, c6 (None for zero)'''
+        r = self.r[:, None]
+        h1, h2 = self.bg['h1'][:, None], self.bg['h2'][:, None]
+        L = l*(l + 1.)
+        z = lambda W, k: [0., 0., 0.] if W is None else self.coeff(W, l, k)
+        c3, c3p, c3pp = z(W3, 3)
+        c6, c6p, _ = z(W6, 6)
+        fC = self.forces_v(l, W3, W6)
+        dfC = c3pp + (3/r + h1)*c3p + (h2 - 3/r**2)*c3 - (L - 2)*c6p/(2*r) + (L - 2)*c6/(2*r**2)
+        return fC, dfC
+
     def rows_u(self, l, fP, fB, dfB):
         '''section-u rows of P_l (N1 x columns) for the force components fP, fB, fB' at the nodes'''
         r, rho0 = self.r[:, None], self.bg['rho0'][:, None]
@@ -393,6 +421,42 @@ class Builder:
         return out
 
 
+def draws(seed, j, nlp, nlt, nc):
+    '''the noise of column j, xi for c1, c2, c5 (nlp, 3, nc) and for c3, c6 (nlt, 2, nc): default_rng([seed, j])'''
+    rng = np.random.default_rng([seed, j])
+    Xu = (rng.standard_normal((nlp, 3, nc)) + 1j*rng.standard_normal((nlp, 3, nc)))/np.sqrt(2)
+    Xv = (rng.standard_normal((nlt, 2, nc)) + 1j*rng.standard_normal((nlt, 2, nc)))/np.sqrt(2)
+    return Xu, Xv
+
+
+def force_components(radii, j):
+    '''
+    NEW (2026-11-29): the force of column j of B_forced.npz at the radii, for spin_doctor's energy budget
+    (utils4pp.body_force_terms): {l: [[fq, fq'], [fs, fs'], [ft, ft']]} in the components of utils4pp.velocity,
+    f = fq Y r + fs r grad Y + ft (r grad Y) x r, so fq = fP, fs = fB and ft = -fC (C = r x B, module docstring).
+    These are the force itself, not its Chebyshev rows: the budget's residual includes the truncation of the rows.
+    '''
+    lp, lt, ll = ut.ell(par.m, par.lmax, par.symm)
+    bd = Builder(radii)
+    nc = bd.c['r'].size
+    z = np.zeros(bd.r.size, dtype=complex)
+    if nc == 0:
+        return {l: [[z, z], [z, z], [z, z]] for l in ll}
+    Xu, Xv = draws(par.rsf_seed, j, len(lp), len(lt), nc)
+    F = {}
+    for i, l in enumerate(lp):
+        W = [bd.amplitudes(l, k)[:, None]*Xu[i, q][:, None] if chi(k, l*(l + 1.)) > 0 else None
+             for q, k in enumerate([1, 2, 5])]
+        fP, dfP, fB, dfB = [np.broadcast_to(f, (bd.r.size, 1))[:, 0] for f in bd.force_pol(l, *W)]
+        F[l] = [[fP, dfP], [fB, dfB], [z, z]]
+    for i, l in enumerate(lt):
+        W = [bd.amplitudes(l, k)[:, None]*Xv[i, q][:, None] if chi(k, l*(l + 1.)) > 0 else None
+             for q, k in enumerate([3, 6])]
+        fC, dfC = [np.broadcast_to(f, (bd.r.size, 1))[:, 0] for f in bd.force_tor(l, *W)]
+        F[l] = [[z, z], [z, z], [-fC, -dfC]]
+    return F
+
+
 def rhs(nsamp, seed, verbose=True):
     '''
     nsamp random right-hand sides (columns) of size ut.sizmat for forcing = 11, as a CSR matrix. Column j uses
@@ -410,9 +474,7 @@ def rhs(nsamp, seed, verbose=True):
     Xu = np.zeros((len(lp), 3, nc, nsamp), dtype=complex)
     Xv = np.zeros((len(lt), 2, nc, nsamp), dtype=complex)
     for j in range(nsamp):
-        rng = np.random.default_rng([seed, j])
-        Xu[..., j] = (rng.standard_normal((len(lp), 3, nc)) + 1j*rng.standard_normal((len(lp), 3, nc)))/np.sqrt(2)
-        Xv[..., j] = (rng.standard_normal((len(lt), 2, nc)) + 1j*rng.standard_normal((len(lt), 2, nc)))/np.sqrt(2)
+        Xu[..., j], Xv[..., j] = draws(seed, j, len(lp), len(lt), nc)
     for i, l in enumerate(lp):
         W = [bd.amplitudes(l, k)[:, None]*Xu[i, q] if chi(k, l*(l + 1.)) > 0 else None for q, k in enumerate(ku)]
         out[i*ut.N1:(i + 1)*ut.N1] = bd.rows_u(l, *bd.forces_u(l, *W))

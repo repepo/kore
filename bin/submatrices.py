@@ -475,7 +475,7 @@ def main(ncpus):
         if chop > 0:  # ------------------------------------------------------------------- Makes room for boundary conditions and writes to disk
             matrix = ss.vstack( [ Z[chop-1], matrix[:-chop,:] ], format='csr' )
             #pass
-        if par.drop_tol > 0:  # drop entries below drop_tol times the largest of this submatrix
+        if par.drop_tol > 0 and labl1 != 'h1dSd0_D0':  # NEW 2026-11-29: no entry drop on the heat advection (it removed real terms of its high C^(2) rows: resid_s 1e-5)
             matrix = ss.csr_matrix(matrix)
             if matrix.nnz > 0:
                 matrix.data[np.abs(matrix.data) < par.drop_tol*np.abs(matrix.data).max()] = 0

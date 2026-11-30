@@ -1556,8 +1556,10 @@ def viscous_dissipation():
 
 
 
-def body_force_terms(usol, eigval, tsol=0, csol=0):
+def body_force_terms(usol, eigval, tsol=0, csol=0, col=0):
     '''
+    NEW (2026-11-29): forcing 11, the same three terms for the random Reynolds-stress force of column col of
+    B_forced.npz (reynolds_stress.force_components), which forced_scan and the forced solve write as solution col.
     NEW (2026-11-08): forcings 1 and 8, the terms of the body force 𝐟 that the known flow 𝐱 (utils.lifted_flow) puts in the
     momentum equation of the flow 𝐮 solved for (assemble.lifted_rhs): 𝐟 = -[λ𝐱 + 2 Gaspard 𝐳×𝐱 - (∇⋅𝛔(𝐱))/ρ₀ - 𝐅(𝐱)], the
     equations of 𝐱 itself (𝐅 the force of a differential rotation, diff_rot_setup, and NEW 2026-11-08 of a background flow,
@@ -1575,14 +1577,19 @@ def body_force_terms(usol, eigval, tsol=0, csol=0):
     '''
     Ra, Rb = par.ricb, ut.rcmb
     [ lp, lt, ll ] = ut.ell(par.m, par.lmax, par.symm)
-    xsol = expand_reshape_sol( ut.lifted_flow()[:2*ut.n], par.symm )
     setup_grid(Ra, Rb)
-    set_solution(xsol, np.zeros((len(lp), par.N), complex) if par.thermal else 0)   # 𝐱 carries no entropy (diff_rot_setup)
-    if par.diff_rot:
-        diff_rot_setup()   # drforce of 𝐱
-    if par.bgflow:
-        bgflow_setup()     # bgforce of 𝐱 (NEW 2026-11-08)
     F = {}
+    if par.forcing == 11:   # NEW (2026-11-29)
+        import reynolds_stress as rs
+        F = rs.force_components(rk, col)
+        ll = []   # F is complete
+    else:
+        xsol = expand_reshape_sol( ut.lifted_flow()[:2*ut.n], par.symm )
+        set_solution(xsol, np.zeros((len(lp), par.N), complex) if par.thermal else 0)   # 𝐱 carries no entropy (diff_rot_setup)
+        if par.diff_rot:
+            diff_rot_setup()   # drforce of 𝐱
+        if par.bgflow:
+            bgflow_setup()     # bgforce of 𝐱 (NEW 2026-11-08)
     for l in ll:
         v, c = velocity(l), coriolis(l)
         f = [ [ -(eigval*v[k][d] + c[k][d]) for d in (0, 1) ] for k in (0, 1, 2) ]
@@ -1595,6 +1602,7 @@ def body_force_terms(usol, eigval, tsol=0, csol=0):
             f = [ [ f[k][d] + bgforce[l][k][d] for d in (0, 1) ] for k in (0, 1, 2) ]
         F[l] = f
     set_solution(usol, tsol, csol=csol)
+    ll = ut.ell(par.m, par.lmax, par.symm)[2]
     Wf, Ensf, Tf = 0j, 0.0, 0j
     for l in ll:
         [ velq, vels, velt ] = velocity(l)

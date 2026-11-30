@@ -355,6 +355,10 @@ def main(ncpus):
     if os.path.isfile(fname_ev):
         eigval = np.loadtxt(fname_ev).reshape((-1,2))
 
+    # NEW (2026-11-29): the fields that forced_scan writes for one frequency w of a scan (rsf_fields = 1) come with
+    # forced_frequency.dat, w; the matrices were assembled at forcing_frequency
+    wscan = float(np.loadtxt('forced_frequency.dat')) if par.forcing > 0 and os.path.isfile('forced_frequency.dat') else None
+
     timing = 0.0  # solve time, read from timing.dat if present
     if os.path.isfile(fname_tm):
         timing = np.loadtxt(fname_tm)
@@ -587,7 +591,7 @@ def main(ncpus):
     walls_drive = par.forcing == 12 or (par.forcing == 7 and par.m == 0)
     # NEW (2026-11-08): the body force of a known flow, forcings 1 and 8 (assemble.lifted_rhs): its power, enstrophy term and
     # torque (upp.body_force_terms) enter residσ, residω, residens, resid𝐄 and resid𝐋, and P_in
-    body_force = par.forcing in (1, 8)
+    body_force = par.forcing in (1, 8, 11)   # NEW (2026-11-29): and the random Reynolds-stress force, solution i = column i
 
     # NEW (2026-11-16): with MPI, the arrays of one value (or row) per solution, which the loop fills (gathered on rank 0 after it),
     # and what each solution prints
@@ -606,7 +610,7 @@ def main(ncpus):
             w = eigval[i,1]
             sigma = eigval[i,0]
         else:
-            w = ut.wf
+            w = ut.wf if wscan is None else wscan   # NEW (2026-11-29): the frequency of a scan's fields (forced_scan)
             sigma = 0
         sigmas[i], freqs[i] = sigma, w
 
@@ -718,7 +722,7 @@ def main(ncpus):
             Wp_im[i] = np.sum(np.imag(Wp0))
             [ Wv_icb[i], Wv_cmb[i] ] = Wv0
         if body_force:   # NEW (2026-11-08): forcings 1 and 8 (after wall_powers: it resets the grid and the tables)
-            [ Wf0, Ensf[i], Tf[i] ] = upp.body_force_terms(u_sol2, sigma + 1j*w, t_sol2, c_sol2)
+            [ Wf0, Ensf[i], Tf[i] ] = upp.body_force_terms(u_sol2, sigma + 1j*w, t_sol2, c_sol2, col=i)
             Wf[i], Wf_im[i] = np.real(Wf0), np.imag(Wf0)
 
         if par.hydro:   # NEW (2026-11-10, from conductive_IC): the fraction of the energy of u_phi in its z-average

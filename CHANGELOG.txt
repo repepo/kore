@@ -6,6 +6,20 @@ anelastic_log (variable density, entropy, solar background, differential rotatio
 magnetic field), centrifugal (the deformed body) and, in phases, everything of conductive_IC.
 
 
+2026-11-30
+----------
+A solar meridional circulation and forcing-11 scan accuracy (uncommitted).
+- examples/smooth_sun/meridional_cell.py writes a smooth one-cell circulation (P2 + P4, poleward 15 m/s near 30°, no
+  net mass flux) as a bgflow_file; docs/bgflow.md shows its use.
+- bin/submatrices.py: drop_tol no longer drops entries of the heat-advection operator h1dSd0_D0 (it removed real terms
+  and left resid_s at 1e-5).
+- docs/solver.md: refined inner solves (st_ksp_type fgmres, st_pc_type lu, st_ksp_rtol 1e-13) for a resid_s that fails
+  near critical layers or with a meridional flow.
+- Forcing 11 scans: each solve refined with its own factors (rsf_refine, default 5), per-equation residuals in
+  rsf_resid.dat, the fields of every frequency with rsf_fields = 1, and the random force's power, enstrophy and torque
+  in spin_doctor's budgets (bin/solve.py, bin/reynolds_stress.py, bin/spin_doctor.py, bin/utils4pp.py,
+  bin/params_default.py; docs/forcing.md, docs/output.md).
+
 2026-11-27
 ----------
 The heat rows are divided by p0 with thermal diffusion too (bin/operators.py, bin/submatrices.py,

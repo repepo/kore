@@ -79,6 +79,7 @@ Notes from the studies behind them:
 | a forced run returns NaN | the same problem: set `mat_mumps_icntl_14` = 100, or turn on BLR (below); `mat_mumps_icntl_4` = 1 prints MUMPS's error codes |
 | the run stops with `INFOG(1)=-13`, or is killed | out of memory: see below |
 | in a cluster of nearly equal modes, some fail `spin_doctor` or move slightly between identical runs | round-off in MUMPS on several processes is amplified for nearly parallel eigenvectors. `st_mat_mumps_cntl_1` = 0.1 (default 0.01) makes this less frequent. Repeat the run and compare each mode with the repeat or with nearby parameters |
+| resid𝑠 fails (and varies between identical runs) while residσ is fine, typically for modes with critical layers or a meridional flow | the inner shift-and-invert solve is not accurate enough: refine it with `st_ksp_type` = `'fgmres'`, `st_pc_type` = `'lu'`, `st_ksp_rtol` = 1e-13, `st_ksp_max_it` = 50. Same memory, about 3–4 times the run time |
 | two modes at an avoided crossing split differently from run to run | their sum is stable: quote the sum, or a trend over several runs |
 
 Runs on a single process are exactly reproducible, so a small case can be debugged on one process.
@@ -97,7 +98,7 @@ What to try, cheapest first:
 1. **Resolution.** Use the smallest `N` and `lmax` that pass the checks above. The eigenvalue usually converges at a
    lower `N` than the residuals need.
 2. **`drop_tol = 1e-14`** removes negligible matrix entries: about 30 % less memory, with essentially unchanged
-   eigenvalues.
+   eigenvalues. The heat-advection operator is exempt, since dropping its small entries spoils resid𝑠.
 3. **Block low-rank factors (BLR):** `st_mat_mumps_icntl_35 = 2` (for forced runs `mat_mumps_icntl_35 = 2`), with the
    tolerance `st_mat_mumps_cntl_7 = 1e-14` (the default). Somewhat less memory, and often faster. Check the residuals:
    a larger tolerance can spoil the eigenvectors.
