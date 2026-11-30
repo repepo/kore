@@ -670,6 +670,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="4. Scan the frequencies">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#accuracy-and-fields-of-a-scan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Accuracy and fields of a scan
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -1618,6 +1635,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="4. Scan the frequencies">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#accuracy-and-fields-of-a-scan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Accuracy and fields of a scan
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -1847,18 +1881,27 @@ rate of about <span class="arithmatex">\(7\times10^{-5}\)</span>.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>w = 6.666667400e-01   mean KE 4.442305e-07 +- 1.1e-07   (0.7 s)
 </span></code></pre></div>
 <p>and appends the same numbers to <code>rsf_spectrum.dat</code>, and the kinetic energy of each sample to <code>rsf_ke.dat</code>. A scan
-writes no fields.</p>
+writes no fields, unless <code>rsf_fields = 1</code> (below).</p>
+<h4 id="accuracy-and-fields-of-a-scan">Accuracy and fields of a scan</h4>
+<p>Each solve of a scan is refined with its own LU factors, which corrects the solver round-off near a weakly damped mode,
+where the matrix is ill-conditioned. <code>rsf_resid.dat</code> gives, per frequency and sample, the refinement steps, the change
+of the kinetic energy they made, and the residual of each equation. A scan can also write the fields of every
+frequency, so that <code>spin_doctor.py</code>, run in such a folder, gives the energy budget of each sample, with the power of
+its random force:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="n">par</span><span class="o">.</span><span class="n">rsf_refine</span> <span class="o">=</span> <span class="mi">5</span>        <span class="c1"># at most 5 refinement steps per solve (the default); 0: none</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="n">par</span><span class="o">.</span><span class="n">rsf_fields</span> <span class="o">=</span> <span class="mi">1</span>        <span class="c1"># also write the fields to rsf_fields/w&lt;w&gt;/ (one forced run's disk space per frequency)</span>
+</span></code></pre></div>
 <h3 id="5-read-the-spectrum">5. Read the spectrum</h3>
 <p><code>rsf_spectrum.dat</code> has one row per frequency: <span class="arithmatex">\(w\)</span>, the mean kinetic energy and its standard error.</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a># w  mean_KE  stderr   (forcing = 11, nsamp 16, seed 0, rsf_split None)
-</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>6.663202400000e-01 1.711741196503e-08 4.052316136428e-09
-</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>...
-</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>6.665974400000e-01 2.222626974507e-07 5.266390856613e-08
-</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>6.666320900000e-01 3.554873668819e-07 8.423321121690e-08
-</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>6.666667400000e-01 4.442304926635e-07 1.052621556910e-07
-</span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a>6.667013900000e-01 3.554458399913e-07 8.422364035422e-08
-</span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a>6.667360400000e-01 2.222297651836e-07 5.265642773220e-08
-</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a>...
+<div class="language-text highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a># w  mean_KE  stderr   (forcing = 11, nsamp 16, seed 0, rsf_split None)
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>6.663202400000e-01 1.711741196503e-08 4.052316136428e-09
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>...
+</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>6.665974400000e-01 2.222626974507e-07 5.266390856613e-08
+</span><span id="__span-8-5"><a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>6.666320900000e-01 3.554873668819e-07 8.423321121690e-08
+</span><span id="__span-8-6"><a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a>6.666667400000e-01 4.442304926635e-07 1.052621556910e-07
+</span><span id="__span-8-7"><a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a>6.667013900000e-01 3.554458399913e-07 8.422364035422e-08
+</span><span id="__span-8-8"><a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a>6.667360400000e-01 2.222297651836e-07 5.265642773220e-08
+</span><span id="__span-8-9"><a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a>...
 </span></code></pre></div>
 <p>The peak is at the frequency of the mode, and the spectrum falls to half the peak one damping rate away on either side:
 the Lorentzian of the mode. The energy of the mode is the peak height times half the damping rate, here about

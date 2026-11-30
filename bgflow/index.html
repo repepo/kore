@@ -790,6 +790,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#a-solar-meridional-circulation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A solar meridional circulation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#resolution" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1498,6 +1509,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#a-solar-meridional-circulation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A solar meridional circulation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#resolution" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1663,6 +1685,16 @@ degree, normalized to Ro = 1:</p>
 composition. Poloidal, entropy and composition terms take even degrees, toroidal terms odd degrees. In this example the
 flow does not cross the walls and turns rigidly there, so the walls may be conducting. In a full sphere the
 expressions must be smooth at the centre (<a href="../numerical-method/#regularity-at-the-centre">Regularity at the centre</a>).</p>
+<h2 id="a-solar-meridional-circulation">A solar meridional circulation</h2>
+<p><code>examples/smooth_sun/meridional_cell.py</code> writes a smooth one-cell circulation for the smooth Sun: poleward near the
+surface with its maximum near 30°, a return flow near 0.77 R⊙, nothing below about 0.70 R⊙, and no net mass flux.
+Run it on a folder holding the run's <code>bin/</code>, since it uses the run's <code>N</code>, <code>ricb</code> and density, then add</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="n">par</span><span class="o">.</span><span class="n">bgflow</span> <span class="o">=</span> <span class="mi">1</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="n">par</span><span class="o">.</span><span class="n">bgflow_file</span> <span class="o">=</span> <span class="s1">'bgflow_mc_smooth.npz'</span>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="n">par</span><span class="o">.</span><span class="n">bgflow_Ro</span> <span class="o">=</span> <span class="mf">6.72e-3</span>          <span class="c1"># 15 m/s at the surface</span>
+</span></code></pre></div>
+<p>The cell is analytic, so its Chebyshev coefficients decay to round-off; a cell with kinks leaves budgets that do not
+close. Modes near critical layers may also need refined inner solves (<a href="../solver/#bad-solutions">Solver</a>).</p>
 <h2 id="resolution">Resolution</h2>
 <p>A background flow can make the waves much harder to resolve than in a fluid at rest:</p>
 <ul>
