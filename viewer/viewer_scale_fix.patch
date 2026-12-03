@@ -1,0 +1,36 @@
+--- a/docs/viewer/index.html
++++ b/docs/viewer/index.html
+@@ -453,13 +453,17 @@
+   const fld = D.fields[state.field], S = sampler(fld), sph = mesh.userData.sph, n = sph.length / 3;
+   const comp = fld.vector ? state.comp : 'v', nc = comp === 'mag' ? 3 : 1;
+   const A = new Float32Array(2*nc*n), ok = new Uint8Array(n);
++  let top = 0;
+   for (let k = 0; k < n; k++) {
+     const v = S(sph[3*k], sph[3*k+1], sph[3*k+2], comp);
+     if (!v) continue;
+     ok[k] = 1;
+-    for (let c = 0; c < nc; c++) { A[2*(nc*k + c)] = v[c][0]; A[2*(nc*k + c)+1] = v[c][1]; }
++    let q = 0;
++    for (let c = 0; c < nc; c++) { A[2*(nc*k + c)] = v[c][0]; A[2*(nc*k + c)+1] = v[c][1]; q += v[c][0]*v[c][0] + v[c][1]*v[c][1]; }
++    if (q > top) top = q;
+   }
+   mesh.userData.amp = A; mesh.userData.nc = nc; mesh.userData.ok = ok;
++  mesh.userData.top = Math.sqrt(top);   // the largest amplitude on this surface, over the whole period
+ }
+ 
+ // ---------------------------------------------------------------- colouring
+@@ -491,11 +495,9 @@
+   const vis = Object.values(meshes).filter(m => m && m.visible);
+   const vals = vis.map(values);
+   let top = fld.max[key] || 1;
+-  if ($('scaleVis').checked) {
+-    top = 0;
+-    vals.forEach(v => { for (const x of v) if (x === x) top = Math.max(top, Math.abs(x)); });
+-    top = top || 1;
+-  }
++  // FIX (2026-12-03): the largest amplitude over the period on the cuts shown, not the largest value at this instant, which
++  // rescaled every frame while playing
++  if ($('scaleVis').checked) top = Math.max(0, ...vis.map(m => m.userData.top || 0)) || 1;
+   const gain = Math.pow(10, +$('gain').value / 50);   // 1 .. 100
+   range = top / gain;
+   const lo = mag ? 0 : -range, hi = range;
