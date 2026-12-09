@@ -728,6 +728,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-tide-of-a-tidal-potential-forcing-16" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The tide of a tidal potential (forcing 16)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-eccentricity-tide-of-enceladus-forcing-2" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1520,6 +1531,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#the-tide-of-a-tidal-potential-forcing-16" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The tide of a tidal potential (forcing 16)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-eccentricity-tide-of-enceladus-forcing-2" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1556,6 +1578,9 @@ gravito-inertial waves, their dissipation, and the power that the tide puts in. 
 <ul>
 <li>Forcing 1 solves for the <em>wave-like tide</em> of an incompressible fluid, the part of the tide excited by rotation
   (<a href="#the-wave-like-tide-forcing-1">The wave-like tide</a>).</li>
+<li>Forcing 16 solves for the tide that a tidal potential raises in a body with any density profile, also with stable
+  layers, split into an equilibrium tide and a wave-like tide
+  (<a href="#the-tide-of-a-tidal-potential-forcing-16">The tide of a tidal potential</a>).</li>
 <li>Forcing 2 moves the walls of the ocean of Enceladus with its eccentricity tide
   (<a href="#the-eccentricity-tide-of-enceladus-forcing-2">The eccentricity tide of Enceladus</a>).</li>
 </ul>
@@ -1763,7 +1788,9 @@ P_{\rm in} = W_p + W_\nu^{\rm wall} = D_\nu - W_b - W_\Omega ,
 <h2 id="the-wave-like-tide-forcing-1">The wave-like tide (forcing 1)</h2>
 <p>In a fluid body the tide has two parts. The <em>equilibrium tide</em> is the large-scale flow that follows the tidal bulge as
 it moves. The <em>wave-like tide</em> is the response that the Coriolis force on that flow excites: inertial waves, whose
-dissipation depends strongly on frequency. Forcing 1 solves for the wave-like part alone, as Lin &amp; Ogilvie (2018) do.</p>
+dissipation depends strongly on frequency. Forcing 1 solves for the wave-like part alone, as Lin &amp; Ogilvie (2018) do,
+in a uniform fluid. Forcing 16 does the same for any density profile and with stable layers
+(<a href="#the-tide-of-a-tidal-potential-forcing-16">The tide of a tidal potential</a>).</p>
 <p>The equilibrium tide of degree 2 in a shell is</p>
 <div class="arithmatex">\[
 \mathbf u_e = \nabla\big[X(r)\thinspace Y_2^m(\theta)\thinspace e^{i(m\phi + wt)}\big] + \text{c.c.}, \qquad
@@ -1790,6 +1817,84 @@ wave-like tide; add <span class="arithmatex">\(\mathbf u_e\)</span> to get the w
 </span></code></pre></div>
 <p>and run the same four steps. The walls now do no work: the power comes from the body force (<code>flow.dat</code> column 42),
 and the viscosity dissipates it.</p>
+<h2 id="the-tide-of-a-tidal-potential-forcing-16">The tide of a tidal potential (forcing 16)</h2>
+<p>Forcing 16 computes the tide that a tidal potential raises in a fluid body with any density profile (any
+<code>structure</code>), with or without stable layers. As in Ogilvie (2013), kore splits the tide into two parts:</p>
+<ul>
+<li>the <em>equilibrium tide</em>, the instantaneous hydrostatic response to the potential. kore computes it outside the
+  solver, in <code>bin/nonwavelike_tide.py</code>;</li>
+<li>the <em>wave-like tide</em>, the inertial and gravity waves that the equilibrium tide excites. This is what kore solves
+  for: <code>flow.npy</code> holds the wave-like tide.</li>
+</ul>
+<p>The whole tide is their sum.</p>
+<p><strong>The equilibrium tide.</strong> The potential is <span class="arithmatex">\(\Psi = \Psi_0\, r^2\, Y_2^m(\theta)\)</span>, with <span class="arithmatex">\(w\)</span> = <code>forcing_frequency</code>
+(the factor <span class="arithmatex">\(e^{i(m\phi + wt)}\)</span> of every field is left out). In hydrostatic balance the fluid follows the
+equipotentials, which the potential moves radially by <span class="arithmatex">\(-\Psi/g\)</span>, so the density changes by
+<span class="arithmatex">\(\rho' = (d\rho_0/dr)\,\Psi/g\)</span>. kore carries this change with a potential flow, of displacement
+<span class="arithmatex">\(\boldsymbol\xi_e = -\nabla(X\, Y_2^m)\)</span>, where <span class="arithmatex">\(X(r)\)</span> solves</p>
+<div class="arithmatex">\[
+\nabla\cdot\big(\rho_0\nabla(X\thinspace Y_2^m)\big) = \frac{d\rho_0}{dr}\thinspace\frac{\Psi}{g}
+\]</div>
+<p>with no radial displacement at the inner wall and the equilibrium height, <span class="arithmatex">\(\xi_r = -\Psi/g\)</span>, at the outer wall. That
+height sets the amplitude: <code>forcing_amplitude_cmb</code> <span class="arithmatex">\(= a\)</span> gives <span class="arithmatex">\(\xi_r = -a\, Y_2^m\)</span> at the outer wall. The
+tide's own gravity is neglected (the Cowling approximation).</p>
+<p><strong>The wave-like tide.</strong> The rest of the tide is an anelastic flow between walls at rest, driven by the Coriolis force
+on the equilibrium flow, <span class="arithmatex">\(\mathbf u_e = iw\,\boldsymbol\xi_e\)</span>. The inertia of <span class="arithmatex">\(\mathbf u_e\)</span> is a gradient,
+which the pressure absorbs. Its viscous force is neglected, which is accurate at low Ekman number.</p>
+<p><strong>With a stable layer</strong> (<code>thermal = 1</code>), the equilibrium tide also carries the entropy perturbation of fluid displaced
+radially by <span class="arithmatex">\(-\Psi/g\)</span> (the equilibrium tide of Zahn). Its potential flow, however, displaces the fluid radially by
+<span class="arithmatex">\(-X'\)</span>, which equals <span class="arithmatex">\(-\Psi/g\)</span> only at the outer wall. kore adds the difference to the entropy equation of the
+wave-like tide as a source,</p>
+<div class="arithmatex">\[
+Q = iw\thinspace\frac{dS}{dr}\left(X' - \frac{\Psi}{g}\right),
+\]</div>
+<p>with <span class="arithmatex">\(dS/dr\)</span> the background entropy gradient. Through buoyancy, this source forces the gravity waves of the layer. It
+is on whenever <code>thermal = 1</code>: there is nothing to set. The thermal diffusion of the equilibrium tide's entropy is
+neglected, as its viscous force is.</p>
+<p><strong>Example.</strong> In the example of forcing 14 above, set instead</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1"># an n = 1 polytrope in a shell, stress-free walls</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="n">par</span><span class="o">.</span><span class="n">structure</span> <span class="o">=</span> <span class="s1">'polytrope'</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="n">par</span><span class="o">.</span><span class="n">polytrope_n</span> <span class="o">=</span> <span class="mf">1.0</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="n">par</span><span class="o">.</span><span class="n">r_out</span> <span class="o">=</span> <span class="mf">0.99</span>
+</span><span id="__span-4-5"><a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="n">par</span><span class="o">.</span><span class="n">bci</span> <span class="o">=</span> <span class="mi">0</span>
+</span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="n">par</span><span class="o">.</span><span class="n">bco</span> <span class="o">=</span> <span class="mi">0</span>
+</span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>
+</span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="c1"># the (2, 2) tide of a tidal potential, at w = 1, with an equilibrium height a = 1 at the outer wall</span>
+</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="n">par</span><span class="o">.</span><span class="n">forcing</span> <span class="o">=</span> <span class="mi">16</span>
+</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="n">par</span><span class="o">.</span><span class="n">forcing_frequency</span> <span class="o">=</span> <span class="mf">1.0</span>
+</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="n">par</span><span class="o">.</span><span class="n">forcing_amplitude_cmb</span> <span class="o">=</span> <span class="mf">1.0</span>
+</span></code></pre></div>
+<p>and run the same four steps. <code>spin_doctor</code> prints the power of the Coriolis force on the equilibrium tide (P_in,
+0.01637021, also <code>flow.dat</code> column 42) and the viscous dissipation of the wave-like tide (Dν, 0.01637023). With forcing
+16 it also appends a row to <code>tide.dat</code>: the frequency, then the viscous dissipation of the wave-like tide (0.01637),
+of the equilibrium tide (0.005651) and of the whole tide (0.02112). The last is not the sum of the two others, because
+the two flows overlap.</p>
+<p>To add a stable layer, here between <span class="arithmatex">\(r\)</span> = 0.45 and 0.75 with <span class="arithmatex">\(N \approx 2\Omega\)</span>, set also</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">par</span><span class="o">.</span><span class="n">thermal</span> <span class="o">=</span> <span class="mi">1</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="n">par</span><span class="o">.</span><span class="n">ThermaD</span> <span class="o">=</span> <span class="mi">0</span>                  <span class="c1"># adiabatic perturbations</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="n">par</span><span class="o">.</span><span class="n">stratification</span> <span class="o">=</span> <span class="s1">'top hat'</span>   <span class="c1"># a stable layer between two smooth steps</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="n">par</span><span class="o">.</span><span class="n">aux1</span> <span class="o">=</span> <span class="mf">0.45</span>                  <span class="c1"># the lower step: position</span>
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="n">par</span><span class="o">.</span><span class="n">aux2</span> <span class="o">=</span> <span class="mf">0.03</span>                  <span class="c1">#                 width</span>
+</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="n">par</span><span class="o">.</span><span class="n">aux3</span> <span class="o">=</span> <span class="mf">0.75</span>                  <span class="c1"># the upper step: position</span>
+</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="n">par</span><span class="o">.</span><span class="n">aux4</span> <span class="o">=</span> <span class="mf">0.03</span>                  <span class="c1">#                 width</span>
+</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="n">par</span><span class="o">.</span><span class="n">aux5</span> <span class="o">=</span> <span class="mf">1.0</span>                   <span class="c1"># dS/dr in the layer</span>
+</span><span id="__span-5-9"><a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="n">par</span><span class="o">.</span><span class="n">Beyonce</span> <span class="o">=</span> <span class="mf">3.0</span>                <span class="c1"># N^2 = Beyonce g dS/dr</span>
+</span></code></pre></div>
+<p>Dν (0.003861) now exceeds P_in (0.002407), because the entropy source also puts power into the wave-like tide,
+through buoyancy. The dissipation of the whole tide, in <code>tide.dat</code>, is 0.009831.</p>
+<p>Requirements:</p>
+<ul>
+<li>(<code>m</code>, <code>symm</code>) = (0, 1), (1, −1) or (2, 1), for the (2, 0), (2, 1) and (2, 2) tides;</li>
+<li>an inner core (<code>ricb</code> &gt; 0) and a viscous fluid;</li>
+<li>impenetrable walls, <code>bco</code> and <code>bci</code> 0 (stress-free) or 1 (no-slip);</li>
+<li>uniform rotation, no composition and no magnetic field.</li>
+</ul>
+<p>Any <code>structure</code> works, with or without an entropy and its diffusion. With <code>ThermaD = 0</code>, keep <span class="arithmatex">\(dS/dr\)</span> zero at the
+inner wall (<a href="../background/#thermad-0">ThermaD = 0</a>). The frequency is set as for forcing 14
+(<a href="#what-it-imposes">What it imposes</a>).</p>
+<p><strong>Limits.</strong> The anelastic approximation removes sound waves, so the tidal and spin frequencies must be well below the
+dynamical frequency of the body, <span class="arithmatex">\(\sqrt{GM/R^3}\)</span>. The outer wall stays at its equilibrium height, so there are no
+surface gravity waves.</p>
 <h2 id="the-eccentricity-tide-of-enceladus-forcing-2">The eccentricity tide of Enceladus (forcing 2)</h2>
 <p>Enceladus has an ocean between an icy shell and a rocky core. On its eccentric orbit the tide stretches and squeezes
 both, so the walls of the ocean move, radially and along themselves. Forcing 2 moves the walls with the fits of

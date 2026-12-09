@@ -969,6 +969,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#tidedat" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        tide.dat
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#paramsdat" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1559,6 +1570,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#tidedat" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        tide.dat
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#paramsdat" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1741,6 +1763,11 @@ a table.</p>
 <td>the rotation of the solids and the torques on them (below)</td>
 </tr>
 <tr>
+<td><code>tide.dat</code></td>
+<td><code>spin_doctor.py</code>, with <code>forcing = 16</code></td>
+<td>the viscous dissipation of the tide of a tidal potential (below)</td>
+</tr>
+<tr>
 <td><code>parameters.json</code></td>
 <td><code>parameters.py</code>, when it calls <code>par.export_json</code></td>
 <td>every parameter of the run (<a href="#the-parameter-file">below</a>)</td>
@@ -1749,7 +1776,7 @@ a table.</p>
 </table>
 <p><code>python3 bin/units.py</code> prints the eigenvalues of <code>eigenvalues0.dat</code> as frequency and growth rate in nHz
 (<a href="../background/#units">Background model</a>). Rows with the same index in <code>params.dat</code>, <code>flow.dat</code>, <code>thermal.dat</code>,
-<code>composition.dat</code>, <code>magnetic.dat</code> and <code>rotdyn.dat</code> belong to the same solution. Start new <code>params.dat</code> and
+<code>composition.dat</code>, <code>magnetic.dat</code>, <code>rotdyn.dat</code> and <code>tide.dat</code> belong to the same solution. Start new <code>params.dat</code> and
 <code>magnetic.dat</code> files rather than append to ones written by another version of kore, which may have different columns
 (<code>magnetic.dat</code> has 22 since 2026-11-16, 21 before), and do not collect the run folders of two versions with
 <code>tools/reap.sh</code>: <code>np.loadtxt</code> and <code>tools/get_data.py</code> stop at a row with more columns than the rows before it.</p>
@@ -2030,6 +2057,10 @@ column ℓ-Convergence is already the field's, and the table has no ℓ-Conv �
 </tr>
 </tbody>
 </table>
+<h2 id="tidedat"><code>tide.dat</code></h2>
+<p>With <code>forcing = 16</code> (<a href="../tidal-forcing/#the-tide-of-a-tidal-potential-forcing-16">Tidal forcing</a>), four columns: the
+forcing frequency, then the viscous dissipation of the wave-like tide (the solution, as <code>flow.dat</code> column 26), of the
+equilibrium tide and of the whole tide, their sum.</p>
 <h2 id="paramsdat"><code>params.dat</code></h2>
 <p>Columns, counted from 1:</p>
 <table>
@@ -2241,7 +2272,7 @@ one table.</p>
 </tr>
 <tr>
 <td><code>tools/reap.sh prefix</code></td>
-<td>collects the <code>.dat</code> files of the folders <code>prefix*</code> into <code>prefix.par</code>, <code>.flo</code>, <code>.thm</code>, <code>.cmp</code>, <code>.mag</code>, <code>.rot</code> and <code>.eig</code></td>
+<td>collects the <code>.dat</code> files of the folders <code>prefix*</code> into <code>prefix.par</code>, <code>.flo</code>, <code>.thm</code>, <code>.cmp</code>, <code>.mag</code>, <code>.rot</code>, <code>.tid</code> and <code>.eig</code></td>
 </tr>
 <tr>
 <td><code>tools/get_data.py [prefix]</code></td>
