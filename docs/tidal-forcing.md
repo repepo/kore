@@ -9,6 +9,9 @@ Two related tides are described at the end of this page:
 
 - Forcing 1 solves for the *wave-like tide* of an incompressible fluid, the part of the tide excited by rotation
   ([The wave-like tide](#the-wave-like-tide-forcing-1)).
+- Forcing 16 solves for the tide that a tidal potential raises in a body with any density profile, also with stable
+  layers, split into an equilibrium tide and a wave-like tide
+  ([The tide of a tidal potential](#the-tide-of-a-tidal-potential-forcing-16)).
 - Forcing 2 moves the walls of the ocean of Enceladus with its eccentricity tide
   ([The eccentricity tide of Enceladus](#the-eccentricity-tide-of-enceladus-forcing-2)).
 
@@ -163,7 +166,9 @@ All powers are averages over one period of the oscillation.
 
 In a fluid body the tide has two parts. The *equilibrium tide* is the large-scale flow that follows the tidal bulge as
 it moves. The *wave-like tide* is the response that the Coriolis force on that flow excites: inertial waves, whose
-dissipation depends strongly on frequency. Forcing 1 solves for the wave-like part alone, as Lin & Ogilvie (2018) do.
+dissipation depends strongly on frequency. Forcing 1 solves for the wave-like part alone, as Lin & Ogilvie (2018) do,
+in a uniform fluid. Forcing 16 does the same for any density profile and with stable layers
+([The tide of a tidal potential](#the-tide-of-a-tidal-potential-forcing-16)).
 
 The equilibrium tide of degree 2 in a shell is
 
@@ -198,6 +203,103 @@ par.forcing_amplitude_cmb = 1.0
 
 and run the same four steps. The walls now do no work: the power comes from the body force (`flow.dat` column 42),
 and the viscosity dissipates it.
+
+## The tide of a tidal potential (forcing 16)
+
+Forcing 16 computes the tide that a tidal potential raises in a fluid body with any density profile (any
+`structure`), with or without stable layers. As in Ogilvie (2013), kore splits the tide into two parts:
+
+- the *equilibrium tide*, the instantaneous hydrostatic response to the potential. kore computes it outside the
+  solver, in `bin/nonwavelike_tide.py`;
+- the *wave-like tide*, the inertial and gravity waves that the equilibrium tide excites. This is what kore solves
+  for: `flow.npy` holds the wave-like tide.
+
+The whole tide is their sum.
+
+**The equilibrium tide.** The potential is $\Psi = \Psi_0\, r^2\, Y_2^m(\theta)$, with $w$ = `forcing_frequency`
+(the factor $e^{i(m\phi + wt)}$ of every field is left out). In hydrostatic balance the fluid follows the
+equipotentials, which the potential moves radially by $-\Psi/g$, so the density changes by
+$\rho' = (d\rho_0/dr)\,\Psi/g$. kore carries this change with a potential flow, of displacement
+$\boldsymbol\xi_e = -\nabla(X\, Y_2^m)$, where $X(r)$ solves
+
+$$
+\nabla\cdot\big(\rho_0\nabla(X\thinspace Y_2^m)\big) = \frac{d\rho_0}{dr}\thinspace\frac{\Psi}{g}
+$$
+
+with no radial displacement at the inner wall and the equilibrium height, $\xi_r = -\Psi/g$, at the outer wall. That
+height sets the amplitude: `forcing_amplitude_cmb` $= a$ gives $\xi_r = -a\, Y_2^m$ at the outer wall. The
+tide's own gravity is neglected (the Cowling approximation).
+
+**The wave-like tide.** The rest of the tide is an anelastic flow between walls at rest, driven by the Coriolis force
+on the equilibrium flow, $\mathbf u_e = iw\,\boldsymbol\xi_e$. The inertia of $\mathbf u_e$ is a gradient,
+which the pressure absorbs. Its viscous force is neglected, which is accurate at low Ekman number.
+
+**With a stable layer** (`thermal = 1`), the equilibrium tide also carries the entropy perturbation of fluid displaced
+radially by $-\Psi/g$ (the equilibrium tide of Zahn). Its potential flow, however, displaces the fluid radially by
+$-X'$, which equals $-\Psi/g$ only at the outer wall. kore adds the difference to the entropy equation of the
+wave-like tide as a source,
+
+$$
+Q = iw\thinspace\frac{dS}{dr}\left(X' - \frac{\Psi}{g}\right),
+$$
+
+with $dS/dr$ the background entropy gradient. Through buoyancy, this source forces the gravity waves of the layer. It
+is on whenever `thermal = 1`: there is nothing to set. The thermal diffusion of the equilibrium tide's entropy is
+neglected, as its viscous force is.
+
+**Example.** In the example of forcing 14 above, set instead
+
+```python
+# an n = 1 polytrope in a shell, stress-free walls
+par.structure = 'polytrope'
+par.polytrope_n = 1.0
+par.r_out = 0.99
+par.bci = 0
+par.bco = 0
+
+# the (2, 2) tide of a tidal potential, at w = 1, with an equilibrium height a = 1 at the outer wall
+par.forcing = 16
+par.forcing_frequency = 1.0
+par.forcing_amplitude_cmb = 1.0
+```
+
+and run the same four steps. `spin_doctor` prints the power of the Coriolis force on the equilibrium tide (P_in,
+0.01637021, also `flow.dat` column 42) and the viscous dissipation of the wave-like tide (Dν, 0.01637023). With forcing
+16 it also appends a row to `tide.dat`: the frequency, then the viscous dissipation of the wave-like tide (0.01637),
+of the equilibrium tide (0.005651) and of the whole tide (0.02112). The last is not the sum of the two others, because
+the two flows overlap.
+
+To add a stable layer, here between $r$ = 0.45 and 0.75 with $N \approx 2\Omega$, set also
+
+```python
+par.thermal = 1
+par.ThermaD = 0                  # adiabatic perturbations
+par.stratification = 'top hat'   # a stable layer between two smooth steps
+par.aux1 = 0.45                  # the lower step: position
+par.aux2 = 0.03                  #                 width
+par.aux3 = 0.75                  # the upper step: position
+par.aux4 = 0.03                  #                 width
+par.aux5 = 1.0                   # dS/dr in the layer
+par.Beyonce = 3.0                # N^2 = Beyonce g dS/dr
+```
+
+Dν (0.003861) now exceeds P_in (0.002407), because the entropy source also puts power into the wave-like tide,
+through buoyancy. The dissipation of the whole tide, in `tide.dat`, is 0.009831.
+
+Requirements:
+
+- (`m`, `symm`) = (0, 1), (1, −1) or (2, 1), for the (2, 0), (2, 1) and (2, 2) tides;
+- an inner core (`ricb` > 0) and a viscous fluid;
+- impenetrable walls, `bco` and `bci` 0 (stress-free) or 1 (no-slip);
+- uniform rotation, no composition and no magnetic field.
+
+Any `structure` works, with or without an entropy and its diffusion. With `ThermaD = 0`, keep $dS/dr$ zero at the
+inner wall ([ThermaD = 0](background.md#thermad-0)). The frequency is set as for forcing 14
+([What it imposes](#what-it-imposes)).
+
+**Limits.** The anelastic approximation removes sound waves, so the tidal and spin frequencies must be well below the
+dynamical frequency of the body, $\sqrt{GM/R^3}$. The outer wall stays at its equilibrium height, so there are no
+surface gravity waves.
 
 ## The eccentricity tide of Enceladus (forcing 2)
 

@@ -1003,7 +1003,9 @@ def thermal_worker( l ):
     or fixed-flux walls and at r=0. With diff_rot = 1 the left-hand side gains p₀ [ i m G ΔΩ s + 𝐮⋅∇S_tw ] and the
     budget the term Wdr = -2 Re ∫ p₀ s* [ i m G ΔΩ s + 𝐮⋅∇S_tw ] dV (from diff_rot_setup).
     NEW (2026-11-08): with a background flow (bgflow = 1) the term Wbg = -2 Re ∫ p₀ s* (𝐔⋅∇s + 𝐮⋅∇S) dV (bgflow_setup).
-    Uses the global solutions usol2, tsol2. Returns [ TE_l, Dthm_l, Wadv_l, Wdr_l, Wbg_l ], Dthm_l without the ThermaD factor.
+    NEW (2026-12-09): with forcing 16 the term Wsrc = 2 Re ∫ p₀ s* Q dV of the entropy source of the equilibrium tide.
+    Uses the global solutions usol2, tsol2. Returns [ TE_l, Dthm_l, Wadv_l, Wdr_l, Wbg_l, Wsrc_l ], Dthm_l without the
+    ThermaD factor.
     The profiles are the physical ones (setup_grid), so the budget residual also flags a mismatch between
     the intended and the assembled heat equation (e.g. a diffusion operator with a wrong coefficient, or,
     when ricb=0, a profile without the parity that submatrices assumes).
@@ -1043,7 +1045,14 @@ def thermal_worker( l ):
     if par.bgflow:
         Wbg_l = -rad_quad( dotprod_scal(l, bgheat[l], hlm0), Ra, Rb, wk )
 
-    return [ Tene_l, Dthm_l, Wadv_l, Wdr_l, Wbg_l ]
+    # NEW (2026-12-09): forcing 16 with an entropy (thermal = 1), the source Q of the wave-like tide's entropy equation
+    # (nonwavelike_tide.entropy_source, l = 2 only), 2 Re ∫ p₀ s* Q dV
+    Wsrc_l = 0
+    if par.forcing == 16 and l == 2:
+        import nonwavelike_tide as nwt
+        Wsrc_l = rad_quad( pss0 * dotprod_scal(l, nwt.entropy_source(rk), hlm0), Ra, Rb, wk )
+
+    return [ Tene_l, Dthm_l, Wadv_l, Wdr_l, Wbg_l, Wsrc_l ]
 
 
 
@@ -1516,13 +1525,15 @@ def wall_powers(usol, tsol, eigval, bsol=None, csol=0):
 
 
 
-def viscous_dissipation():
+def viscous_dissipation(vel=None):
     '''
     NEW (2026-11-04): the viscous dissipation Dν = ∫ 𝛔:∇𝐮 dV = ∫ 2 ρ₀ ν ViscosD 𝐞_d:𝐞_d dV ≥ 0, 𝐞_d = 𝐞 - ⅓(∇⋅𝐮)𝐈 the deviatoric
     part of the rate of strain 𝐞 = ½[∇𝐮 + (∇𝐮)ᵀ] (𝛔 = 2 ρ₀ ν ViscosD 𝐞_d), in the convention of dotprod_pol (the physical
     field is 𝐮 e^{imφ} + c.c., so 2 𝐞_d:𝐞_d* for the complex amplitudes). Computed on an (rk, cosθ) grid from the velocity
     (Gauss-Legendre in cosθ, exact for these polynomials), independently of visforce: Dkin = Wv - Dν (wall_powers) checks
     both. Call after diagnose (at its grid).
+    NEW (2026-12-09): vel, {l: [q, s, t]} as velocity returns them, in place of the solution's velocity (the degrees left out
+    are zero): forcing 16's equilibrium tide, alone or added to the solution (tide_dissipation).
     '''
     m = par.m
     [ lp, lt, ll ] = ut.ell(par.m, par.lmax, par.symm)
@@ -1536,7 +1547,7 @@ def viscous_dissipation():
 
     # u and its r- and θ-derivatives on the grid (rows rk, columns cosθ): u_r, u_θ, u_φ = Σ q Y, s ∂θY + t Z, s Z - t ∂θY
     # (NEW 2026-11-16: the sums over l as matrix products, synth_grid, not np.outer per l)
-    vel = { l: velocity(l) for l in ll }
+    vel = { l: velocity(l) for l in ll } if vel is None else vel
     u, ur = ( synth_grid({ l: (q[d], s[d], t[d]) for l, (q, s, t) in vel.items() }, Yg, dYg, Zg) for d in (0, 1) )
     ut_ = synth_grid({ l: (q[0], s[0], t[0]) for l, (q, s, t) in vel.items() }, dYg, d2Yg, dZg)   # ∂θ of u_r, u_θ, u_φ
 
@@ -1553,6 +1564,21 @@ def viscous_dissipation():
 
     f = 2 * 2*rho0[:,None]*vsc0[:,None]*par.ViscosD * ee       # 2 (c.c.) × 2 ρ₀ ν ViscosD 𝐞_d:𝐞_d*
     return 2*np.pi*np.sum( (wk*rk**2)[:,None]*wx[None,:]*f )*(ut.rcmb - par.ricb)/2
+
+
+
+def tide_dissipation():
+    '''
+    NEW (2026-12-09): forcing 16, the viscous dissipation of the equilibrium tide 𝐮_e (nonwavelike_tide.nonwavelike_flow, of
+    degree 2) and of the whole tide, 𝐮_e plus the solution (the wave-like tide). Call where viscous_dissipation is called.
+    '''
+    import nonwavelike_tide as nwt
+    q, s = nwt.nonwavelike_flow(rk)
+    zero = [ np.zeros_like(rk, dtype=complex) ]*3
+    whole = { l: velocity(l) for l in ut.ell(par.m, par.lmax, par.symm)[2] }
+    [ qw, sw, tw ] = whole[2]
+    whole[2] = [ [ qw[d] + q[d] for d in range(3) ], [ sw[d] + s[d] for d in range(3) ], tw ]
+    return viscous_dissipation({ 2: [ q, s, zero ] }), viscous_dissipation(whole)
 
 
 
@@ -1583,6 +1609,10 @@ def body_force_terms(usol, eigval, tsol=0, csol=0, col=0):
         import reynolds_stress as rs
         F = rs.force_components(rk, col)
         ll = []   # F is complete
+    elif par.forcing == 16:
+        import nonwavelike_tide as nwt
+        F = nwt.force_components(rk)
+        ll = []
     else:
         xsol = expand_reshape_sol( ut.lifted_flow()[:2*ut.n], par.symm )
         set_solution(xsol, np.zeros((len(lp), par.N), complex) if par.thermal else 0)   # 𝐱 carries no entropy (diff_rot_setup)

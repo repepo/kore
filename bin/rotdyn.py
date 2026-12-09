@@ -144,7 +144,7 @@ def L_case():
     '''
     axial = par.m == 0 and par.symm == 1
     equatorial = par.m == 1 and par.symm == -1 and not par.diff_rot
-    forced = (par.forcing in (7, 8, 12, 13) and axial) or (par.forcing == 1 and (axial or equatorial))
+    forced = (par.forcing in (7, 8, 12, 13) and axial) or (par.forcing in (1, 16) and (axial or equatorial))
     # FIX (2026-11-09): nor with a wall of zero radial stress (bco or bci = 2), which the fluid crosses (resid𝐋 ~1 for
     # resolved modes): an inviscid fluid's one wall row is no penetration, whatever bco
     imperm = par.ViscosD == 0 or (par.bco in (0, 1) and (par.ricb == 0 or par.bci in (0, 1)))

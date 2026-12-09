@@ -13,6 +13,7 @@
 # somename.cmp, the composition               (composition.dat, with compositional = 1)
 # somename.mag, the magnetic field            (magnetic.dat, with magnetic = 1)
 # somename.rot, the rotating solids           (rotdyn.dat, with rotdyn = 1)
+# somename.tid, the tide's dissipation        (tide.dat, with forcing = 16; NEW 2026-12-09)
 # somename.eig, the eigenvalues               (eigenvalues.dat, eigenvalue problems)
 #
 # tools/get_data.py somename reads them with named columns, tools/getresults.py into IPython.
@@ -22,7 +23,7 @@
 
 [ -n "$1" ] || { echo "usage: tools/reap.sh somename"; exit 1; }
 tables=("params.dat .par" "flow.dat .flo" "thermal.dat .thm" "composition.dat .cmp" "magnetic.dat .mag"
-        "rotdyn.dat .rot" "eigenvalues.dat .eig")
+        "rotdyn.dat .rot" "tide.dat .tid" "eigenvalues.dat .eig")
 for t in "${tables[@]}"; do rm -f "$1${t#* }"; done
 
 for d in $(ls -1d "$1"*)

@@ -6,6 +6,24 @@ anelastic_log (variable density, entropy, solar background, differential rotatio
 magnetic field), centrifugal (the deformed body) and, in phases, everything of conductive_IC.
 
 
+2026-12-09
+----------
+Forcing 16: the tide of a tidal potential in a body with any density profile, with or without stable layers
+(uncommitted). As in Ogilvie (2013), the tide is split into an equilibrium tide, computed outside the solver, and a
+wave-like tide, which kore solves for.
+- bin/nonwavelike_tide.py (new): the equilibrium tide, a potential flow whose density change is the hydrostatic one
+  (X by Chebyshev collocation; no radial motion at the inner wall, the equilibrium height a = forcing_amplitude_cmb at
+  the outer one); the Coriolis force on it as the body force of the wave-like tide; with thermal = 1 the entropy
+  source lambda (dS/dr)(X' - Psi/g), as the potential flow moves the fluid radially by -X', not by Zahn's -Psi/g.
+- bin/assemble.py (the right-hand side), bin/background.py (FORCINGS, check_forcing), bin/spin_doctor.py and
+  bin/utils4pp.py (the force's power in P_in and the budgets; the entropy source in resid𝑠, thermal.dat unchanged),
+  bin/rotdyn.py (the angular momentum check of m = 0, 1), bin/params_default.py.
+- spin_doctor.py writes tide.dat with forcing 16: the frequency and the viscous dissipation of the wave-like,
+  equilibrium and whole tide (utils4pp.tide_dissipation; viscous_dissipation takes a given velocity). tools/reap.sh
+  and tools/get_data.py collect it (.tid), and tests/tools compares its column names.
+- docs/tidal-forcing.md: the forcing, how the equilibrium tide is treated, an example with and without a stable layer;
+  docs/output.md: tide.dat.
+
 2026-11-30
 ----------
 A solar meridional circulation and forcing-11 scan accuracy (uncommitted).

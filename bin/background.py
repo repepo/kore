@@ -30,7 +30,7 @@ B0_CMBS = ('wall', 'plain')   # NEW (2026-11-06): B0_cmb (magnetic = 1, mantle =
 MAG_COUPLINGS = ('closed', 'algebra')            # NEW (2026-11-03): mag_couplings, B0_ic and ferraro_policy (magnetic = 1),
 B0_ICS = ('potential', 'frozen currents')        # also written to params.dat as these indices ('frozen currents' was 'full sphere')
 FERRARO_POLICIES = ('warn', 'refuse')
-FORCINGS = (1, 2, 6, 7, 8, 9, 10, 11, 12, 13, 14)   # NEW (2026-11-08): the forced problems of assemble.py (0: eigenvalue problems)
+FORCINGS = (1, 2, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16)   # NEW (2026-11-08): the forced problems of assemble.py (0: eigenvalue problems)
 # NEW (2026-11-08): the forcings of conductive_IC that were not ported, and what to use instead (check_forcing stops on them)
 NOT_PORTED = {
     3: "conductive_IC's body force of Rovira-Navarro et al. (2019), whose rows were written in the wrong basis there, is not "
@@ -266,6 +266,12 @@ def check_forcing():
     if par.forcing in (1, 2, 8):
         check_tides()
     f, full, inviscid = par.forcing, par.ricb == 0, par.ViscosD == 0
+    if f == 16 and not ((par.m, par.symm) in ((0, 1), (1, -1), (2, 1)) and par.ricb > 0 and par.ViscosD > 0
+                        and par.bco in (0, 1) and par.bci in (0, 1) and par.forcing_frequency != 0
+                        and not (par.compositional or par.magnetic or par.diff_rot or par.bgflow)):
+        sys.exit('forcing 16 (the tide of a tidal potential) needs (m, symm) = (0, 1), (1, -1) or (2, 1), an inner core '
+                 '(ricb > 0), a viscous fluid, impenetrable walls (bco, bci 0 or 1), forcing_frequency != 0, a uniform rotation '
+                 '(diff_rot = bgflow = 0), and no composition or field (docs/tidal-forcing.md)')
     if f == 6 and not (par.m == 1 and par.symm == -1 and par.ricb > 0 and par.bci in (0, 1)):
         sys.exit('forcing 6 (the radial flow of Buffett 2010 at the inner wall) needs m = 1, symm = -1, an inner core '
                  '(ricb > 0) and bci = 0 or 1')

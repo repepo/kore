@@ -382,6 +382,21 @@ def main():
                 print(e if isinstance(e, SystemExit) else repr(e), flush=True)
                 comm.Abort(1)
 
+    elif par.forcing == 16: # ------------------------ the tide of a tidal potential: its wave-like part (Ogilvie 2013)
+
+        # NEW (2026-12-09): any density profile. The Coriolis force on the equilibrium tide, -2 Gaspard z x u_e, as a body force
+        # between walls at rest, and with a stable stratification (thermal = 1) the source of the entropy equation,
+        # lambda (dS/dr)(X' - zeta) (bin/nonwavelike_tide.py)
+        if rank == 0:
+
+            try:
+                import nonwavelike_tide as nwt
+                B = ss.csr_matrix(nwt.rhs().reshape(-1, 1))
+                np.savez('B_forced.npz', data=B.data, indices=B.indices, indptr=B.indptr, shape=B.shape)
+            except BaseException as e:
+                print(e if isinstance(e, SystemExit) else repr(e), flush=True)
+                comm.Abort(1)
+
     elif par.forcing == 12: # ----------------------------------------- steady rotation of the walls (m = 0), spherical Couette flow
 
         # NEW (2026-11-08, from conductive_IC 0780790): the walls turn steadily about z relative to the frame, the outer one at

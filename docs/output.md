@@ -22,11 +22,12 @@ a table.
 | `composition.dat` | `spin_doctor.py`, with `compositional = 1` | the composition budget of each solution (below) |
 | `magnetic.dat` | `spin_doctor.py`, with `magnetic = 1` | the magnetic energies and budgets of each solution (below) |
 | `rotdyn.dat` | `spin_doctor.py`, with `rotdyn = 1` | the rotation of the solids and the torques on them (below) |
+| `tide.dat` | `spin_doctor.py`, with `forcing = 16` | the viscous dissipation of the tide of a tidal potential (below) |
 | `parameters.json` | `parameters.py`, when it calls `par.export_json` | every parameter of the run ([below](#the-parameter-file)) |
 
 `python3 bin/units.py` prints the eigenvalues of `eigenvalues0.dat` as frequency and growth rate in nHz
 ([Background model](background.md#units)). Rows with the same index in `params.dat`, `flow.dat`, `thermal.dat`,
-`composition.dat`, `magnetic.dat` and `rotdyn.dat` belong to the same solution. Start new `params.dat` and
+`composition.dat`, `magnetic.dat`, `rotdyn.dat` and `tide.dat` belong to the same solution. Start new `params.dat` and
 `magnetic.dat` files rather than append to ones written by another version of kore, which may have different columns
 (`magnetic.dat` has 22 since 2026-11-16, 21 before), and do not collect the run folders of two versions with
 `tools/reap.sh`: `np.loadtxt` and `tools/get_data.py` stop at a row with more columns than the rows before it.
@@ -155,6 +156,12 @@ With `rotdyn = 1` ([Rotating solids](rotating-solids.md)), real and imaginary pa
 | 9–12 | the viscous and magnetic torques on the mantle |
 | 13–16 | the viscous and magnetic torques on the inner core |
 
+## `tide.dat`
+
+With `forcing = 16` ([Tidal forcing](tidal-forcing.md#the-tide-of-a-tidal-potential-forcing-16)), four columns: the
+forcing frequency, then the viscous dissipation of the wave-like tide (the solution, as `flow.dat` column 26), of the
+equilibrium tide and of the whole tide, their sum.
+
 ## `params.dat`
 
 Columns, counted from 1:
@@ -261,7 +268,7 @@ one table.
 | `tools/setpar.py name value [file]` | sets `par.name = value` in `bin/parameters.py`, so that it takes effect after everything else |
 | `tools/dodirs.sh prefix name mode start step end` | creates one folder per value of `par.name`, each with a copy of kore. With `mode` `e` the values are powers of ten, with `d` they are linear. Edit the paths at the top of the script first |
 | `tools/dosubs.sh` (same arguments) | submits a batch job in each folder that runs `ramp.sh` there. Edit the job header in `tools/subramp.sh` for your cluster first |
-| `tools/reap.sh prefix` | collects the `.dat` files of the folders `prefix*` into `prefix.par`, `.flo`, `.thm`, `.cmp`, `.mag`, `.rot` and `.eig` |
+| `tools/reap.sh prefix` | collects the `.dat` files of the folders `prefix*` into `prefix.par`, `.flo`, `.thm`, `.cmp`, `.mag`, `.rot`, `.tid` and `.eig` |
 | `tools/get_data.py [prefix]` | reads them (or the `.dat` files of the current folder) into one pandas table with named columns, and writes it to `prefix.csv` (or `results.csv`) |
 | `tools/getresults.py [prefix]` | in IPython, `%run -i tools/getresults.py prefix` gives the same table as `df`, and its most used columns as arrays |
 

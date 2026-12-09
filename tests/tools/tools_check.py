@@ -416,13 +416,13 @@ for node in ast.walk(sd):
     if isinstance(node, ast.FunctionDef) and node.name == 'param_table':
         tables['param_table'] = names_of([s for s in node.body if isinstance(s, ast.Return)][0].value)
     elif isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name) and node.targets[0].id in \
-            ('flow_cols', 'thermal_cols', 'composition_cols', 'magnetic_cols', 'rot_cols'):
+            ('flow_cols', 'thermal_cols', 'composition_cols', 'magnetic_cols', 'rot_cols', 'tide_cols'):
         tables[node.targets[0].id] = names_of(node.value)
 try:
     import get_data
     pairs = (('param_table', get_data.PARAMS), ('flow_cols', get_data.FLOW), ('thermal_cols', get_data.THERMAL),
              ('composition_cols', get_data.COMPOSITION), ('magnetic_cols', get_data.MAGNETIC),
-             ('rot_cols', get_data.ROTDYN))
+             ('rot_cols', get_data.ROTDYN), ('tide_cols', get_data.TIDE))
     expect = {k: [n + p for n in tables[k] for p in ('_re', '_im')] if k == 'rot_cols' else tables[k] for k, _ in pairs}
     bad = [k for k, names in pairs if names != expect[k]]
     report('get_data_names', set(tables) == set(k for k, _ in pairs) and not bad,

@@ -439,6 +439,8 @@ def main(ncpus):
     Wv_icb      = np.zeros(success)  # power of the viscous stress at the inner and outer walls (upp.wall_powers)
     Wv_cmb      = np.zeros(success)
     Dvisc       = np.zeros(success)  # viscous dissipation ∫ 𝛔:∇𝐮 dV (upp.viscous_dissipation)
+    Dvisc_e     = np.zeros(success)  # NEW (2026-12-09): forcing 16, that of the equilibrium tide and of the whole tide,
+    Dvisc_tot   = np.zeros(success)  #   equilibrium plus wave-like (upp.tide_dissipation; tide.dat)
     Wf          = np.zeros(success)  # NEW (2026-11-08): forcings 1 and 8, the power of the body force (upp.body_force_terms),
     Wf_im       = np.zeros(success)  #   its imaginary part, its enstrophy term and its torque on the fluid
     Ensf        = np.zeros(success)
@@ -461,6 +463,7 @@ def main(ncpus):
     Dthm        = np.zeros(success)
     Wdr_thm     = np.zeros(success)
     Wbg_thm     = np.zeros(success)  # NEW (2026-11-08): -2 Re ∫ p₀ s* (𝐔⋅∇s + 𝐮⋅∇S) dV, a background flow
+    Wsrc_thm    = np.zeros(success)  # NEW (2026-12-09): 2 Re ∫ p₀ s* Q dV, the entropy source of forcing 16 (in resid𝑠 only)
 
     # NEW (2026-11-08): the composition (compositional = 1): its budget (upp.composition_worker) and the power of its buoyancy
     CE          = np.zeros(success)  # ½ ∫ ρ₀ |c|² dV
@@ -591,7 +594,8 @@ def main(ncpus):
     walls_drive = par.forcing == 12 or (par.forcing == 7 and par.m == 0)
     # NEW (2026-11-08): the body force of a known flow, forcings 1 and 8 (assemble.lifted_rhs): its power, enstrophy term and
     # torque (upp.body_force_terms) enter residσ, residω, residens, resid𝐄 and resid𝐋, and P_in
-    body_force = par.forcing in (1, 8, 11)   # NEW (2026-11-29): and the random Reynolds-stress force, solution i = column i
+    body_force = par.forcing in (1, 8, 11, 16)   # NEW (2026-11-29): and the random Reynolds-stress force, solution i = column i;
+                                                 # NEW (2026-12-09): 16, the Coriolis force on the equilibrium tide
 
     # NEW (2026-11-16): with MPI, the arrays of one value (or row) per solution, which the loop fills (gathered on rank 0 after it),
     # and what each solution prints
@@ -716,6 +720,8 @@ def main(ncpus):
         # (wall_powers moves the grid globals to the walls). NEW (2026-11-06): none without the flow
         if par.ViscosD>0 and par.hydro:
             Dvisc[i] = upp.viscous_dissipation()
+            if par.forcing == 16:   # NEW (2026-12-09): the equilibrium tide and the whole tide
+                Dvisc_e[i], Dvisc_tot[i] = upp.tide_dissipation()
         if par.hydro:
             [ Wp0, Wv0 ] = upp.wall_powers(u_sol2, t_sol2, sigma + 1j*w, b_sol2 if par.magnetic else None, csol=c_sol2)
             [ Wp_icb[i], Wp_cmb[i] ] = np.real(Wp0)
@@ -777,7 +783,7 @@ def main(ncpus):
 
         if par.thermal:
 
-            [ TE[i], Dthm0, Wadv_thm[i], Wdr_thm[i], Wbg_thm[i] ] = np.sum( tdgn, 0)
+            [ TE[i], Dthm0, Wadv_thm[i], Wdr_thm[i], Wbg_thm[i], Wsrc_thm[i] ] = np.sum( tdgn, 0)
             Dthm[i] = Dthm0 * par.ThermaD
             if par.centrifugal:  # NEW (2026-11-05): ∫ p0 J |s|² dV, the entropy "energy" of the deformed body
                 TE[i] += TEc
@@ -812,7 +818,7 @@ def main(ncpus):
         # resid1 is the relative residual of 2*sigma*KE - Dkin - Wthm - Wdr - Wp = 0 (residσ, real part of the power balance)
         # resid2 is the relative residual of 2*w*KE + Wcor_im - Dkin_im - Wthm_im - Wdr_im - Wp_im = 0 (residω, its imaginary part;
         #        Wcor_im = 2 Im ∫ ρ 𝐮*⋅(2𝐳×𝐮) dV, Dkin_im = 2 Im ∫ 𝐮*⋅(∇⋅𝛔) dV, Wthm_im = 2 Im ∫ ρ 𝐮*⋅(Beyonce g s 𝐫̂) dV)
-        # resid3 is the relative residual of 2*sigma*TE - Dthm - Wadv - Wdr_thm = 0
+        # resid3 is the relative residual of 2*sigma*TE - Dthm - Wadv - Wdr_thm - Wbg_thm - Wsrc_thm = 0 (Wsrc_thm: forcing 16, NEW 2026-12-09)
         # NEW (2026-11-08): Wcmp (Wcmp_im) is the power of the buoyancy of the composition, in resid1 (resid2) and resid𝐄, and
         #     resid4 (resid𝑐) the relative residual of 2*sigma*CE - Dcmp - Wadv_cmp - Wdr_cmp = 0, the budget of the composition
         # NEW (2026-11-08): Wf (Wf_im) is the power of the body force of forcings 1 and 8, in resid1 (resid2) and in P_in,
@@ -933,8 +939,10 @@ def main(ncpus):
             dsig[i] = -Dtopo[i]/(2*E) if E > 0 else np.nan
 
         if par.thermal:   # FIX (2026-11-08): 0 when every term is 0 (an entropy of 0, as resid𝐛; it was 0/0)
-            scale3 = max( abs(2*sigma*TE[i]), abs(Dthm[i]), abs(Wadv_thm[i]), abs(Wdr_thm[i]), abs(Wbg_thm[i]) )
-            resid3[i] = abs( 2*sigma*TE[i] - Dthm[i] - Wadv_thm[i] - Wdr_thm[i] - Wbg_thm[i] )/scale3 if scale3 > 0 else 0.0
+            scale3 = max( abs(2*sigma*TE[i]), abs(Dthm[i]), abs(Wadv_thm[i]), abs(Wdr_thm[i]), abs(Wbg_thm[i]),
+                          abs(Wsrc_thm[i]) )
+            resid3[i] = abs( 2*sigma*TE[i] - Dthm[i] - Wadv_thm[i] - Wdr_thm[i] - Wbg_thm[i] - Wsrc_thm[i] )/scale3 \
+                if scale3 > 0 else 0.0
 
         if par.compositional:   # NEW (2026-11-08): resid𝑐, as resid𝑠
             scale4 = max( abs(2*sigma*CE[i]), abs(Dcmp[i]), abs(Wadv_cmp[i]), abs(Wdr_cmp[i]), abs(Wbg_cmp[i]) )
@@ -1125,6 +1133,17 @@ def main(ncpus):
                      ( 'mtorq_ic', mtorq_ic ) ]          # the magnetic torque on the inner core
         with open('rotdyn.dat','ab') as drd:
             np.savetxt(drd, np.column_stack([ f(v) for _, v in rot_cols for f in (np.real, np.imag) ]), fmt='%.9e')
+
+
+    if par.forcing == 16:   # NEW (2026-12-09): the tide of a tidal potential (docs/tidal-forcing.md), its viscous dissipation
+        tide_cols = [
+            ( 'w',          freqs,      '%.9e'  ),  # the forcing frequency
+            ( 'D_wave',     Dvisc,      '%.18e' ),  # the wave-like tide, the solution (as flow.dat column 26)
+            ( 'D_eq',       Dvisc_e,    '%.18e' ),  # the equilibrium tide (bin/nonwavelike_tide.py)
+            ( 'D_tot',      Dvisc_tot,  '%.18e' ),  # the whole tide, their sum (not D_wave + D_eq: the two flows overlap)
+        ]
+        with open('tide.dat','ab') as dtd:
+            np.savetxt(dtd, np.column_stack([ v for _, v, _ in tide_cols ]), fmt=[ f for _, _, f in tide_cols ])
 
 
     if par.forcing == 0:

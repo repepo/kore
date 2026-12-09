@@ -61,6 +61,7 @@ MAGNETIC = ['ME', 'Mdfs', 'Indu', 'residb', 'Wlor', 'Wlor_im', 'MEic', 'MEext', 
 ROTDYN = [name + part for name in ('omega_M', 'omega_IC', 'phi', 'Kphi', 'vtorq', 'mtorq', 'vtorq_ic', 'mtorq_ic')
           for part in ('_re', '_im')]
 EIGENVALUES = ['Re_lambda', 'Im_lambda']
+TIDE = ['w', 'D_wave', 'D_eq', 'D_tot']   # NEW 2026-12-09: forcing 16
 
 # the suffix reap.sh gives each table, the file it is collected from, and its column names
 TABLES = [('.par', 'params.dat',      PARAMS),
@@ -69,6 +70,7 @@ TABLES = [('.par', 'params.dat',      PARAMS),
           ('.cmp', 'composition.dat', COMPOSITION),
           ('.mag', 'magnetic.dat',    MAGNETIC),
           ('.rot', 'rotdyn.dat',      ROTDYN),
+          ('.tid', 'tide.dat',        TIDE),
           ('.eig', 'eigenvalues.dat', EIGENVALUES)]
 
 
