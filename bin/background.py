@@ -15,11 +15,11 @@ from parameters import par
 
 # As written to params.dat (spin_doctor): the index in each tuple. Append new types at the end.
 STRUCTURES = ('8-term fit', 'old model S prototype', 'model S hydrostatic', 'Wu 2005', 'Boussinesq', 'polytrope',
-              'Jones 2011')   # ('polytrope', 'Jones 2011': NEW 2026-11-23)
+              'Jones 2011', 'table')   # ('polytrope', 'Jones 2011': NEW 2026-11-23; 'table': NEW 2026-12-16)
 SOLAR = STRUCTURES[:3]   # the solar structures: the rotation also uses x = r r_out (diff_rot.solar_x)
 STRATIFICATIONS = ('top hat', 'odd top hat', 'solar_rz', 'linear', 'inverse square', 'user', 'two zone', 'polytrope',
-                   'conduction')   # ('two zone': NEW 2026-11-08, conductive_IC's; 'polytrope', the entropy of structure
-# 'polytrope', and 'conduction', NEW 2026-11-23)
+                   'conduction', 'table N2')   # ('two zone': NEW 2026-11-08, conductive_IC's; 'polytrope', the entropy of
+# structure 'polytrope', and 'conduction', NEW 2026-11-23; 'table N2', the N² of structure 'table', NEW 2026-12-16)
 COMP_STRATIFICATIONS = ('linear', 'inverse square', 'two zone', 'user')   # NEW (2026-11-08): comp_stratification, dC/dr
 DIFFUSIVITIES = ('uniform', 'step', 'solar_rz', 'user')
 MAGNETIC_WALLS = ('insulator', 'TWA', 'resolved')   # NEW (2026-10-28): mantle (magnetic = 1); B0 types: background_field.B0_TYPES
@@ -138,6 +138,9 @@ def check():
         if pows and not par.ricb <= par.aux3 <= 1:
             sys.exit("structure 'Jones 2011' has no centre: with %s other than 0 set aux3, the radius where ν, κ and D are "
                      "ViscosD, ThermaD and CompoD, between ricb and 1 (got %r)" % (' and '.join(pows), par.aux3))
+    if par.structure == 'table':   # NEW (2026-12-16)
+        if not 0 < par.r_out <= 1:
+            sys.exit("structure 'table' needs 0 < r_out <= 1 (x = r r_out, the radius in units of the body's)")
     if par.thermal:
         if stratification() not in STRATIFICATIONS:
             sys.exit('stratification %r: set one of %s' % (par.stratification, _names(STRATIFICATIONS)))
@@ -146,6 +149,12 @@ def check():
                 sys.exit("stratification 'polytrope' is the entropy of structure 'polytrope' (got structure %r)" % (par.structure,))
             if not par.polytrope_gamma > 1:
                 sys.exit('polytrope_gamma %r: the adiabatic exponent γ = c_p/c_v, > 1' % (par.polytrope_gamma,))
+        if stratification() == 'table N2':   # NEW (2026-12-16)
+            if par.structure != 'table':
+                sys.exit("stratification 'table N2' is the N² of structure 'table' (got structure %r)" % (par.structure,))
+            if not par.Beyonce > 0:
+                sys.exit("stratification 'table N2' needs Beyonce > 0 (dS/dr = N²τ²/(Beyonce g)): g_s τ²/(r_out R), the "
+                         "file's Beyonce over r_out for timescale 'rotation'")
         if stratification() == 'conduction' and par.ricb == 0:   # NEW (2026-11-23)
             sys.exit("stratification 'conduction' needs ricb > 0 (the conduction state between two walls)")
         if par.stratification == 'inverse square' and par.ricb == 0:
@@ -1593,6 +1602,9 @@ def description():
                        + ' ; p = %r' % par.B0_tor_param)
     if par.magnetic and par.mantle == 'resolved' and isinstance(par.sigma_mantle, str):   # NEW (2026-11-06)
         out.append('sigma_mantle: %s ; p = %r' % (par.sigma_mantle, par.sigma_mantle_param))
+    if par.structure == 'table':   # NEW (2026-12-16)
+        import os
+        out.append('structure_file: %s' % os.path.abspath(par.structure_file))
     if par.thermal and par.stratification == 'user':
         out.append('stratification: %s ; p = %r' % (par.stratification_profile, par.stratification_param))
     if par.compositional and par.comp_stratification == 'user':   # NEW (2026-11-08)
@@ -1719,6 +1731,9 @@ def gradS(prf, r):
         # with C > 0 such that S(1) - S(ricb) = 1; 'inverse square' times ricb/(1 - ricb) for 'Boussinesq' and a uniform κ
         r = np.asarray(r, dtype=float)
         return conduction_constant(prf)/(r**2*prf.thermal_diffusivity(r, 0)*prf.pressure(r, 0))
+    if t == 'table N2':         # NEW (2026-12-16): the N² of structure 'table', N²τ² = Beyonce g dS/dr (0 where the table
+        # has N² < 0), so that the buoyancy frequency is the table's whatever Beyonce and r_out are
+        return prf.n2_over_g()(np.asarray(r, dtype=float)*par.r_out)/par.Beyonce
     if t == 'top hat':          # erf top hat between x1 and x2, aux1..aux5 = x1, w1, x2, w2, A (in r)
         # With ricb = 0 its odd extension is smooth only if dS/dr -> 0 at r = 0: keep x1 >= ~6 w1 (e.g. x1 = 0.2, w1 = 0.03)
         # or use 'odd top hat'. With x1 = w1 = 0.03 (dS/dr(0) = 0.2) the jump at r = 0 spoiled all ricb = 0 thermal runs

@@ -70,12 +70,23 @@ The default `bin/parameters.py` uses `structure = 'Wu 2005'` and `stratification
 | `'Boussinesq'` | uniform density: the Boussinesq (incompressible) equations | – |
 | `'polytrope'` | the self-gravitating polytrope of index $n$ from the Lane–Emden equation (below) | `polytrope_n` (1.5), `polytrope_gamma` (5/3); needs `r_out` < 1 |
 | `'Jones 2011'` | the polytrope of the anelastic dynamo benchmark (Jones et al. 2011), gravity of a central mass, shell only (below) | `polytrope_n`, `polytrope_Nrho` (5); needs `ricb` > 0, `r_out` = 1 |
+| `'table'` | a body read from a table, e.g. a planet from MESA (below) | `structure_file`, `structure_deg` (30); `r_out` ≤ 1 |
 | `'8-term fit'` | legacy solar fit, kept to reproduce old runs | with `ThermaD` > 0 use `r_out` 0.99: its $p_0$ vanishes at $x = 1$ while its density does not, and closer to that point the heat rows converge slowly in `N` |
 | `'old model S prototype'` | legacy solar fit, kept to reproduce old runs | `solar_density_deg`, `solar_density_window`, `solar_density_sun_deg` |
 
 - Only the shape of the density and pressure profiles matters, not their overall scale.
 - `'model S hydrostatic'` matches Model S to within about 1 % at the default degree 30. Use `structure_deg = 50` to
   compare closely with work that uses Model S itself; this needs a slightly higher `lmax`.
+
+**`'table'`.** kore reads the radial profiles from `structure_file`, a text file whose last `#` line names its columns,
+as `jupiter_fuzzy_core/kore_export.py` writes it from a MESA profile: `x` $= r/R$ from the centre to the surface,
+`lnrho` $= \ln(\rho/\rho_c)$, `g` $= g/g_s$ and `rhoT` $= \rho T/(\rho T)_c$ (or `p` $= P/P_c$ if `rhoT` is
+missing), plus `N2` $= N^2/\Omega^2$ for stratification `'table N2'`. As for `'model S hydrostatic'`, $\ln\rho_0$ is
+one even polynomial of degree `structure_deg` fitted on $0 \le x \le$ `r_out` and $g$ comes from the mass of that
+density (the table above `r_out` included), equal to 1 at $x = 1$. $p_0$, which stands for $\rho_0T_0$, is an even
+fit of $\ln(\rho T)$ of the same degree: for a non-ideal equation of state, as in Jupiter, $\rho T$ is not
+proportional to the pressure. kore prints the largest errors of $\rho_0$, $p_0$ and $g$ against the table. Steep
+surface layers need `r_out` < 1 or a higher `structure_deg`.
 
 **`'polytrope'`.** The density and pressure follow the Lane–Emden function $\theta(\xi)$ of index $n$,
 
@@ -131,6 +142,7 @@ gradient is stable (radiative), zero is neutral (convective). There is no defaul
 | `'two zone'` | a nearly neutral inner zone below a stable outer zone | `two_zone` = [transition radius, width] ([0.7, 0.1]) |
 | `'polytrope'` | the polytrope's own entropy, $((n + 1)/\gamma - n)\thinspace d\ln\theta/dr$; the default with structure `'polytrope'` | `polytrope_gamma` |
 | `'conduction'` | the conduction state between the walls, $C/(r^2\kappa p_0)$, with $S(1) - S(r_i) = 1$ | needs `ricb` > 0 |
+| `'table N2'` | the buoyancy frequency of structure `'table'`, $dS/dr = N^2\tau^2/(\mathrm{Beyonce}\thinspace g)$ (below) | `stratification_deg` (60); needs `Beyonce` > 0 |
 | `'user'` | your own expression ([below](#user-profiles)) | `stratification_profile`, `stratification_param` |
 
 - In a full sphere the gradient must go to zero smoothly at the centre. Use `'odd top hat'` rather than `'top hat'`
@@ -143,6 +155,11 @@ gradient is stable (radiative), zero is neutral (convective). There is no defaul
   then the polytrope's own when `Beyonce` $= g_s\tau^2/r_0$, with $g_s$ the surface gravity and $r_0$ = `r_out` $R$ the
   unit of length: 1 for the free-fall time scale ($\tau^2 = r_0/g_s$) and $1/(q\thinspace$`r_out`$)$ with
   $\tau = 1/\Omega$, where $q = \Omega^2R^3/GM$.
+- `'table N2'` takes $N^2/\Omega^2$ from the column `N2` of structure `'table'`, so that the buoyancy frequency is the
+  table's whatever `Beyonce` is (use `timescale = 'rotation'` with the $\Omega$ of the table). Negative $N^2$
+  (convective layers) is set to 0. $N^2/g$ is fitted on $0.02 \le x \le$ `r_out` by an odd polynomial of degree
+  `stratification_deg`; kore prints its largest error relative to the peak of $N^2$. A table from `kore_export.py`
+  gives `Beyonce` for `r_out` = 1 in its header: divide it by `r_out`.
 - `'conduction'` solves $\nabla\cdot(\kappa p_0\nabla S) = 0$ with the chosen structure and diffusivity, normalised so
   that the entropy rises by 1 from the inner to the outer wall. For `'Boussinesq'` with a uniform $\kappa$ it is
   `'inverse square'` times `ricb`/(1 − `ricb`). As with `'inverse square'`, a negative `Beyonce` makes it convectively

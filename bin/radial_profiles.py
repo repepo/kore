@@ -463,6 +463,74 @@ class modelS_hydrostatic_profiles(structure):  # ------------------------- struc
         return par.r_out*self.lrho.deriv()(r*par.r_out)
 
 
+class table_profiles(structure):  # -------------------------------------------------------- structure = 'table'
+    '''
+    NEW (2026-12-16): a body tabulated in structure_file (e.g. a planet from MESA, jupiter_fuzzy_core/kore_export.py):
+    columns named in its last '#' line, x = r/R from the centre to the surface, lnrho = ln(ρ/ρ_c), g = g/g_surf, and p0 from
+    rhoT = ρT/(ρT)_c if it is there (the weight of the heat equation, which is not proportional to the pressure for a
+    non-ideal equation of state) or else p = P/P_c. As 'model S hydrostatic': ln ρ is one even polynomial of degree
+    structure_deg over the whole body (whatever ricb), fitted on 0 ≤ x ≤ r_out, and g = m(x)/(x² m(1)) from its mass
+    integral (the table above x = r_out for m(1)), 1 at the surface x = 1; ln p0 is an even polynomial of the same degree
+    fitted to the table. ρ and p0 are 1 at the centre. Stratification 'table N2' takes N² from its column N2.
+    '''
+    def __init__(self):
+        C = np.polynomial.chebyshev.Chebyshev
+        T = read_table()
+        x, rho, g = T['x'], np.exp(T['lnrho']), T['g']
+        p = T['rhoT'] if 'rhoT' in T else T['p']
+        W, k = par.r_out + 0.001, x <= par.r_out
+        lrho = _irls_fit(x[k], np.log(rho[k]), par.structure_deg, W, 0)
+        rc = bf.cheb_interp(lambda y: np.exp(lrho(np.abs(y))), 500, [-W, W])
+        xs, ws = np.polynomial.legendre.leggauss(200)
+        xs, ws = (xs + 1)/2, ws/2
+        mx = lambda y: y**3*((rc(np.outer(y, xs))*xs**2) @ ws)       # m(x) = x³ ∫₀¹ s² ρ(s x) ds (units of ρ_c R³)
+        ks = x >= par.r_out                                         # the table above r_out, only for m(1)
+        m1 = mx(np.array([par.r_out]))[0] + np.sum(np.diff(x[ks])*(x[ks][1:]**2*rho[ks][1:] + x[ks][:-1]**2*rho[ks][:-1])/2)
+        self.g = bf.cheb_interp(lambda y: y*((rc(np.outer(y, xs))*xs**2) @ ws)/m1, 500, [-W, W])
+        c = self.g.coef                         # cut g (odd) where its coefficients first drop below 1e-15 of the largest
+        kc = np.nonzero(np.abs(c[1::2]) < 1e-15*np.abs(c).max())[0]
+        self.g = C(c[:2*kc[0] + 1] if kc.size else c, domain=[-W, W])
+        lp = _irls_fit(x[k], np.log(p[k]/p[0]), par.structure_deg, W, 0)
+        self.lrho, self.lp = lrho - lrho(0), lp - lp(0)             # ρ(0) = p0(0) = 1
+        kk = (x > 0.02) & k
+        print("structure 'table' (%s): degree" % par.structure_file, par.structure_deg,
+              'max error rho %.1e, p0 %.1e, g %.1e' % tuple(np.abs(f(x[kk])/ref[kk] - 1).max() for f, ref in
+              ((lambda y: np.exp(self.lrho(y)), rho/rho[0]), (lambda y: np.exp(self.lp(y)), p/p[0]), (self.g, g))))
+
+    def logrho(self, r, rpower):
+        return (r**rpower)*self.lrho(r*par.r_out)
+
+    def pressure(self, r, rpower):
+        return (r**rpower)*np.exp(self.lp(r*par.r_out))
+
+    def gravity(self, r, rpower):
+        return (r**rpower)*self.g(r*par.r_out)
+
+    def dlog_p(self, r):
+        return par.r_out*self.lp.deriv()(r*par.r_out)
+
+    def dlog_rho(self, r):
+        return par.r_out*self.lrho.deriv()(r*par.r_out)
+
+    def n2_over_g(self):
+        '''
+        N²τ²/g of stratification 'table N2' as a function of x: the table's N2 (N²/Ω², Ω = 1/τ), below 0 (convective
+        layers) set to 0, over its g, fitted on 0.02 ≤ x ≤ r_out by an odd polynomial of degree stratification_deg (N² ∝ x²
+        and g ∝ x at the centre); cached
+        '''
+        if not hasattr(self, '_h'):
+            T = read_table()
+            x = T['x']
+            k = (x >= 0.02) & (x <= par.r_out)
+            h = np.maximum(T['N2'][k], 0)/T['g'][k]
+            self._h = _irls_fit(x[k], h, par.stratification_deg, par.r_out + 0.001, 1)
+            kk = k & (T['N2'] > 0)
+            err = np.abs(self._h(x[kk])*T['g'][kk] - T['N2'][kk]).max()/T['N2'][kk].max() if kk.any() else 0.
+            print("stratification 'table N2': degree", par.stratification_deg, 'max error N² %.1e of its peak %.4g Ω²'
+                  % (err, T['N2'][k].max() if k.any() else 0.))
+        return self._h
+
+
 class boussinesq_profiles(structure):  # ------------------------------------------- structure = 'Boussinesq'
     '''
     Boussinesq reference state: uniform density and pressure (ln ρ = 0, p = 1, so p0 dS/dr = dS/dr), g = r. With
@@ -490,13 +558,60 @@ class boussinesq_profiles(structure):  # ---------------------------------------
         return np.zeros_like(r)
 
 
+def _irls_fit(x, y, deg, W, parity):
+    '''
+    NEW (2026-12-16): the Chebyshev series in x/W of degree deg with only even (parity 0) or odd (parity 1) terms closest to
+    y(x), by iteratively reweighted least squares (close to minimax), as 'model S hydrostatic' fits ln ρ
+    '''
+    V = np.polynomial.chebyshev.chebvander(x/W, deg)[:, parity::2]
+    wt = np.ones(x.size)
+    for i in range(200):
+        c = np.linalg.lstsq(V*wt[:, None], y*wt, rcond=None)[0]
+        e = np.abs(V @ c - y)
+        wt = wt*(1 + e/e.max())
+        wt = wt/wt.max()
+    c2 = np.zeros(deg + 1)
+    c2[parity::2] = c
+    return np.polynomial.chebyshev.Chebyshev(c2, domain=[-W, W])
+
+
+_table = {}
+def read_table():
+    '''
+    NEW (2026-12-16): the columns of structure_file (structure 'table'), by the names of its last '#' line (as numpy.savetxt
+    writes them: jupiter_fuzzy_core/kore_export.py), sorted in x; cached
+    '''
+    if not _table:
+        import os
+        if not os.path.isfile(par.structure_file):
+            sys.exit("structure 'table': no file %r (structure_file) in %s" % (par.structure_file, os.getcwd()))
+        names = None
+        with open(par.structure_file) as f:
+            for line in f:
+                if line.startswith('#'):
+                    names = line[1:].split()
+                else:
+                    break
+        T = np.loadtxt(par.structure_file, ndmin=2)
+        if names is None or len(names) != T.shape[1]:
+            sys.exit("structure 'table': the last '#' line of %r must name its %d columns (x lnrho p g ...)"
+                     % (par.structure_file, T.shape[1]))
+        miss = [n for n in ('x', 'lnrho', 'g') if n not in names] + ([] if 'rhoT' in names or 'p' in names else ['rhoT or p'])
+        if miss:
+            sys.exit("structure 'table': %r has no column %s" % (par.structure_file, ', '.join(miss)))
+        o = np.argsort(T[:, names.index('x')])
+        _table.update({n: T[o, i] for i, n in enumerate(names)})
+    return _table
+
+
 # -------------------------------------------------------------------------------------------------------------
 # ------------------------------------------------------------------- Instantiate the appropriate profile class
 # -------------------------------------------------------------------------------------------------------------
 # par.structure and its class (background.STRUCTURES gives the order of the index written to params.dat)
 structures = { '8-term fit': eight_term_profiles, 'old model S prototype': modelS_profiles,
                'model S hydrostatic': modelS_hydrostatic_profiles, 'Wu 2005': wu2005_profiles, 'Boussinesq': boussinesq_profiles,
-               'polytrope': polytrope_profiles, 'Jones 2011': jones2011_profiles }
+               'polytrope': polytrope_profiles, 'Jones 2011': jones2011_profiles,
+               'table': table_profiles }   # ('table': NEW 2026-12-16)
 
 bg.check()
 prf = structures[par.structure]()

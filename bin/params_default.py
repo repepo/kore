@@ -60,6 +60,13 @@ class default_params():
         #                            heights across the shell (n = 2, N_ρ = 5, ricb = 0.35 in the benchmark); adiabatic, the
         #                            convection driven by the conduction state (stratification 'conduction'). With visc_pow,
         #                            therm_pow or comp_pow other than 0, aux3 (below) must be in the shell: it has no centre
+        #   'table'                  NEW (2026-12-16): a body tabulated in structure_file (e.g. a planet from MESA, written by
+        #                            jupiter_fuzzy_core/kore_export.py), columns named in its last '#' line: x = r/R, lnrho =
+        #                            ln(ρ/ρ_c), g = g/g_surf and rhoT = ρT/(ρT)_c (or p = P/P_c), centre to surface. As 'model S
+        #                            hydrostatic': ln ρ an even fit of degree structure_deg on 0 <= x <= r_out, g from its mass
+        #                            integral (1 at x = 1); ln p0 an even fit of ln(ρT) of the same degree (ρT, not P: the heat
+        #                            equation's weight, not proportional to P for a non-ideal equation of state). kore prints
+        #                            the largest errors against the table. With thermal = 1, stratification 'table N2'
         #   legacy, kept so that older parameter files reproduce their results:
         #   '8-term fit'             smoothed_sun.py: rough but hydrostatic; ρ is up to 48 % off near the surface, which moves
         #                            n = 1 Rossby, HFR and columnar modes by 1.5-8 nHz (docs/background.md)
@@ -72,6 +79,7 @@ class default_params():
         #                            hydrostatic. To be removed, with solar_density_*, once 'model S hydrostatic' is validated.
         self.structure = None
         self.structure_deg = 30
+        self.structure_file = ''     # NEW (2026-12-16): the table of structure 'table'
         self.polytrope_n = 1.5       # NEW (2026-11-23): the index n of structure 'polytrope'
         self.polytrope_gamma = 5/3   # NEW (2026-11-23): the adiabatic exponent γ = c_p/c_v of stratification 'polytrope'
         self.polytrope_Nrho = 5.0    # NEW (2026-11-23): N_ρ = ln(ρ_i/ρ_o) of structure 'Jones 2011' (its n: polytrope_n)
@@ -111,7 +119,13 @@ class default_params():
         #                     κ p0 > 0 between the walls that its quadrature resolves ('8-term fit' up to r_out 0.999); for
         #                     'Boussinesq' with a uniform κ it is 'inverse square' times ricb/(1 - ricb). Beyonce < 0 is
         #                     convectively unstable, as with 'inverse square'
+        #   'table N2'        NEW (2026-12-16): the N² of structure 'table' (its column N2 = N²/Ω², Ω = 1/τ): dS/dr =
+        #                     N²τ²/(Beyonce g), so that N² is the table's whatever Beyonce is; N² < 0 (convective layers)
+        #                     is set to 0. N2/g is fitted on 0.02 <= x <= r_out by an odd polynomial of degree
+        #                     stratification_deg (kore prints the largest error, relative to the peak of N²). Needs Beyonce >
+        #                     0: g_s τ²/(r_out R), the table's Beyonce (for r_out = 1) over r_out with timescale 'rotation'
         self.stratification = None
+        self.stratification_deg = 60   # NEW (2026-12-16): 'table N2'
         self.stratification_profile = ''
         self.stratification_param = 0.0
         self.two_zone = [0.7, 0.1]

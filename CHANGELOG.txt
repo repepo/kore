@@ -6,6 +6,16 @@ anelastic_log (variable density, entropy, solar background, differential rotatio
 magnetic field), centrifugal (the deformed body) and, in phases, everything of conductive_IC.
 
 
+2026-12-16
+----------
+Structure 'table' and stratification 'table N2': a body read from a table, e.g. a planet from MESA (uncommitted).
+- bin/radial_profiles.py: 'table' reads structure_file (columns x, lnrho, g, rhoT or p, named in its last '#' line);
+  ln rho is an even fit of degree structure_deg and g comes from its mass, as 'model S hydrostatic'; p0 is an even fit
+  of ln(rho T). 'table N2' takes N^2/Omega^2 from the column N2 (0 where it is negative), N^2/g fitted by an odd
+  polynomial of degree stratification_deg, dS/dr = N^2 tau^2/(Beyonce g).
+- bin/background.py (STRUCTURES, STRATIFICATIONS, checks, the file in params.dat's note), bin/params_default.py
+  (structure_file, stratification_deg), docs/background.md.
+
 2026-12-09
 ----------
 Forcing 16: the tide of a tidal potential in a body with any density profile, with or without stable layers
