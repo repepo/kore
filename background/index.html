@@ -1923,6 +1923,11 @@ rotation:</p>
 <td><code>polytrope_n</code>, <code>polytrope_Nrho</code> (5); needs <code>ricb</code> &gt; 0, <code>r_out</code> = 1</td>
 </tr>
 <tr>
+<td><code>'table'</code></td>
+<td>a body read from a table, e.g. a planet from MESA (below)</td>
+<td><code>structure_file</code>, <code>structure_deg</code> (30); <code>r_out</code> ≤ 1</td>
+</tr>
+<tr>
 <td><code>'8-term fit'</code></td>
 <td>legacy solar fit, kept to reproduce old runs</td>
 <td>with <code>ThermaD</code> &gt; 0 use <code>r_out</code> 0.99: its <span class="arithmatex">\(p_0\)</span> vanishes at <span class="arithmatex">\(x = 1\)</span> while its density does not, and closer to that point the heat rows converge slowly in <code>N</code></td>
@@ -1939,6 +1944,15 @@ rotation:</p>
 <li><code>'model S hydrostatic'</code> matches Model S to within about 1 % at the default degree 30. Use <code>structure_deg = 50</code> to
   compare closely with work that uses Model S itself; this needs a slightly higher <code>lmax</code>.</li>
 </ul>
+<p><strong><code>'table'</code>.</strong> kore reads the radial profiles from <code>structure_file</code>, a text file whose last <code>#</code> line names its columns,
+as <code>jupiter_fuzzy_core/kore_export.py</code> writes it from a MESA profile: <code>x</code> <span class="arithmatex">\(= r/R\)</span> from the centre to the surface,
+<code>lnrho</code> <span class="arithmatex">\(= \ln(\rho/\rho_c)\)</span>, <code>g</code> <span class="arithmatex">\(= g/g_s\)</span> and <code>rhoT</code> <span class="arithmatex">\(= \rho T/(\rho T)_c\)</span> (or <code>p</code> <span class="arithmatex">\(= P/P_c\)</span> if <code>rhoT</code> is
+missing), plus <code>N2</code> <span class="arithmatex">\(= N^2/\Omega^2\)</span> for stratification <code>'table N2'</code>. As for <code>'model S hydrostatic'</code>, <span class="arithmatex">\(\ln\rho_0\)</span> is
+one even polynomial of degree <code>structure_deg</code> fitted on <span class="arithmatex">\(0 \le x \le\)</span> <code>r_out</code> and <span class="arithmatex">\(g\)</span> comes from the mass of that
+density (the table above <code>r_out</code> included), equal to 1 at <span class="arithmatex">\(x = 1\)</span>. <span class="arithmatex">\(p_0\)</span>, which stands for <span class="arithmatex">\(\rho_0T_0\)</span>, is an even
+fit of <span class="arithmatex">\(\ln(\rho T)\)</span> of the same degree: for a non-ideal equation of state, as in Jupiter, <span class="arithmatex">\(\rho T\)</span> is not
+proportional to the pressure. kore prints the largest errors of <span class="arithmatex">\(\rho_0\)</span>, <span class="arithmatex">\(p_0\)</span> and <span class="arithmatex">\(g\)</span> against the table. Steep
+surface layers need <code>r_out</code> &lt; 1 or a higher <code>structure_deg</code>.</p>
 <p><strong><code>'polytrope'</code>.</strong> The density and pressure follow the Lane–Emden function <span class="arithmatex">\(\theta(\xi)\)</span> of index <span class="arithmatex">\(n\)</span>,</p>
 <div class="arithmatex">\[
 \theta'' + \frac{2}{\xi}\theta' + \theta^n = 0,\qquad \theta(0) = 1,\quad \theta'(0) = 0,
@@ -2025,6 +2039,11 @@ gradient is stable (radiative), zero is neutral (convective). There is no defaul
 <td>needs <code>ricb</code> &gt; 0</td>
 </tr>
 <tr>
+<td><code>'table N2'</code></td>
+<td>the buoyancy frequency of structure <code>'table'</code>, <span class="arithmatex">\(dS/dr = N^2\tau^2/(\mathrm{Beyonce}\thinspace g)\)</span> (below)</td>
+<td><code>stratification_deg</code> (60); needs <code>Beyonce</code> &gt; 0</td>
+</tr>
+<tr>
 <td><code>'user'</code></td>
 <td>your own expression (<a href="#user-profiles">below</a>)</td>
 <td><code>stratification_profile</code>, <code>stratification_param</code></td>
@@ -2042,6 +2061,11 @@ gradient is stable (radiative), zero is neutral (convective). There is no defaul
   then the polytrope's own when <code>Beyonce</code> <span class="arithmatex">\(= g_s\tau^2/r_0\)</span>, with <span class="arithmatex">\(g_s\)</span> the surface gravity and <span class="arithmatex">\(r_0\)</span> = <code>r_out</code> <span class="arithmatex">\(R\)</span> the
   unit of length: 1 for the free-fall time scale (<span class="arithmatex">\(\tau^2 = r_0/g_s\)</span>) and <span class="arithmatex">\(1/(q\thinspace\)</span><code>r_out</code><span class="arithmatex">\()\)</span> with
   <span class="arithmatex">\(\tau = 1/\Omega\)</span>, where <span class="arithmatex">\(q = \Omega^2R^3/GM\)</span>.</li>
+<li><code>'table N2'</code> takes <span class="arithmatex">\(N^2/\Omega^2\)</span> from the column <code>N2</code> of structure <code>'table'</code>, so that the buoyancy frequency is the
+  table's whatever <code>Beyonce</code> is (use <code>timescale = 'rotation'</code> with the <span class="arithmatex">\(\Omega\)</span> of the table). Negative <span class="arithmatex">\(N^2\)</span>
+  (convective layers) is set to 0. <span class="arithmatex">\(N^2/g\)</span> is fitted on <span class="arithmatex">\(0.02 \le x \le\)</span> <code>r_out</code> by an odd polynomial of degree
+  <code>stratification_deg</code>; kore prints its largest error relative to the peak of <span class="arithmatex">\(N^2\)</span>. A table from <code>kore_export.py</code>
+  gives <code>Beyonce</code> for <code>r_out</code> = 1 in its header: divide it by <code>r_out</code>.</li>
 <li><code>'conduction'</code> solves <span class="arithmatex">\(\nabla\cdot(\kappa p_0\nabla S) = 0\)</span> with the chosen structure and diffusivity, normalised so
   that the entropy rises by 1 from the inner to the outer wall. For <code>'Boussinesq'</code> with a uniform <span class="arithmatex">\(\kappa\)</span> it is
   <code>'inverse square'</code> times <code>ricb</code>/(1 − <code>ricb</code>). As with <code>'inverse square'</code>, a negative <code>Beyonce</code> makes it convectively
